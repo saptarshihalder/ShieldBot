@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
 // Optional Linux telemetry for selected cgroups. No enforcement hooks.
 #include <linux/bpf.h>
 #include <bpf/bpf_helpers.h>

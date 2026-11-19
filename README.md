@@ -1,6 +1,17 @@
-# ShieldBot v2.0 · Chrono-Symbiote
+# ShieldBot 0.3.0
 
-ShieldBot is a Linux containment research prototype. It runs a workload speculatively while a local filter and, when needed, an asynchronous model jury review normalized behavior. The design treats the process and its effects separately. A favorable verdict can put a particular batch of effects in front of a reviewer. The process itself stays in its original containment session until it exits.
+[![CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml/badge.svg)](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
+
+ShieldBot detects configured executable signatures and holds suspicious or divergent file changes from supervised workloads. The demo catches a one-value change that produced clean-looking telemetry.
+
+```bash
+python -m pip install .
+shieldbot witness-demo --divergent
+```
+
+![ShieldBot compares a matching artifact with one changed by a workload](docs/media/witness-demo.gif)
+
+User-space code is Apache-2.0. The eBPF and kernel code is GPL-2.0-only. [User-space license](LICENSE) · [Kernel license](ebpf/COPYING)
 
 ## Run locally
 
@@ -94,7 +105,7 @@ Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_
 
 `python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. AMSI provider registration, ETW monitoring, VSS rollback, and ProjFS integration remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
 
-`packaging/deb/build.sh shieldbot_0.2.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
+`packaging/deb/build.sh shieldbot_0.3.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
 
 ## Benchmark provenance
 

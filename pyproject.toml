@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shieldbot"
+dynamic = ["version", "dependencies"]
+description = "Linux execution monitoring and supervised artifact release"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+
+[project.scripts]
+shieldbot = "shieldbot.__main__:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "shieldbot.__version__"}
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["shieldbot*"]
