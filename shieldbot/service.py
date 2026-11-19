@@ -267,6 +267,7 @@ def main() -> None:
     parser.add_argument("--mode", choices=("shadow", "enforce"), default="shadow")
     parser.add_argument("--denylist", type=Path)
     parser.add_argument("--trusted-hashes", type=Path)
+    parser.add_argument("--use-default-trusted-hashes", action="store_true")
     parser.add_argument("--yara-rules", type=Path)
     parser.add_argument("--clamd-socket", type=Path)
     parser.add_argument("--use-default-clamd", action="store_true", help="use the local daemon if its socket exists")
@@ -315,7 +316,15 @@ def main() -> None:
 
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)
-        monitor = PermissionMonitor(group, CachedScanner(gate, _digests(args.trusted_hashes)),
+        trusted = args.trusted_hashes
+        if trusted is None and args.use_default_trusted_hashes:
+            candidate = Path("/var/lib/shieldbot/trusted.sha256")
+            if candidate.is_file() and not candidate.is_symlink():
+                metadata = candidate.stat()
+                if metadata.st_uid != 0 or metadata.st_mode & 0o022:
+                    raise PermissionError("packaged trust file must be root-owned and read-only to other users")
+                trusted = candidate
+        monitor = PermissionMonitor(group, CachedScanner(gate, _digests(trusted)),
                                     enforce=args.mode == "enforce", emit=emit)
         print(f"ShieldBot monitoring started in {args.mode} mode", flush=True)
         poller = select.poll()

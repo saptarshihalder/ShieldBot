@@ -20,7 +20,7 @@ Architecture: all
 Maintainer: Saptarshi Halder <62690091+saptarshihalder@users.noreply.github.com>
 Depends: python3 (>= 3.11), python3-numpy, python3-aiohttp, python3-cryptography (>= 40)
 Recommends: clamav-daemon, clamav-freshclam
-Suggests: bubblewrap
+Suggests: bubblewrap, python3-apt
 Section: utils
 Priority: optional
 Description: ShieldBot supervised containment research prototype

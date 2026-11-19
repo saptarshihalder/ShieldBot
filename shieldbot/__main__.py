@@ -6,7 +6,7 @@ import sys
 
 _COMMANDS = {
     "demo": "daemon", "alerts": "alerts", "prevalence": "prevalence", "witness-demo": "witness_demo", "review": "reality_sandbox", "preexec": "preexec",
-    "service": "service", "static-model": "research.static_model", "recovery-drill": "research.recovery_drill", "restore": "vault", "benchmark": "benchmark", "relay": "relay",
+    "service": "service", "trust-distro": "distro_trust", "static-model": "research.static_model", "recovery-drill": "research.recovery_drill", "restore": "vault", "benchmark": "benchmark", "relay": "relay",
     "export-onnx": "quantized", "updates": "updates", "windows-scan": "windows",
 }
 

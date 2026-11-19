@@ -18,7 +18,8 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
     sleep 1
 done
 sudo systemctl is-active --quiet shieldbot.service
-python3 - "$directory" <<'PY'
+verify_exec() {
+    python3 - "$directory" "$1" <<'PYTEST'
 import errno
 import subprocess
 import sys
@@ -30,22 +31,43 @@ fixture.write_bytes(bytes.fromhex(
     "2d5354414e444152442d414e544956495255532d544553542d46494c452124482b482a"
 ))
 fixture.chmod(0o700)
+expected = getattr(errno, sys.argv[2])
 try:
     subprocess.run([fixture], check=True)
 except OSError as error:
-    if error.errno != errno.EPERM:
+    if error.errno != expected:
         raise
 else:
-    raise SystemExit("expected execution to be denied")
-print("EICAR fixture got EPERM from execution permission gate")
-PY
+    raise SystemExit(f"expected errno {expected}")
+print(f"EICAR fixture returned {sys.argv[2]}")
+PYTEST
+}
+verify_exec EPERM
 cat /var/lib/shieldbot/decoys/project-notes.txt >/dev/null
 for _ in 1 2 3 4 5; do
     alerts=$(sudo journalctl -u shieldbot.service -b --output=cat)
     if printf '%s\n' "$alerts" | grep -q '"event": "SIGNATURE_MATCH", "decision": "BLOCKED"' &&
        printf '%s\n' "$alerts" | grep -q '"event": "DECOY_OPEN", "decision": "ALERT"'; then
         echo "Journal confirms signature denial and decoy-open alert"
-        exit 0
+        printf '%s\n' SHIELDBOT_MODE=shadow | sudo tee /etc/default/shieldbot >/dev/null
+        sudo systemctl restart shieldbot.service
+        for _ in 1 2 3 4 5; do
+            if sudo journalctl -u shieldbot.service -b --output=cat | grep -q 'monitoring started in shadow'; then
+                break
+            fi
+            sleep 1
+        done
+        verify_exec ENOEXEC
+        for _ in 1 2 3 4 5; do
+            if sudo journalctl -u shieldbot.service -b --output=cat | grep -q '"event": "SIGNATURE_MATCH", "decision": "WOULD_BLOCK"'; then
+                echo "Journal confirms shadow-mode would-block receipt"
+                exit 0
+            fi
+            sleep 1
+        done
+        echo "Expected shadow receipt is missing" >&2
+        sudo journalctl -u shieldbot.service -b --output=cat >&2
+        exit 1
     fi
     sleep 1
 done

@@ -21,7 +21,7 @@ The optional vault CLI accepts `SHIELDBOT_VAULT_KEY` or an operator-owned privat
 
 ## Ubuntu VM smoke test
 
-On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.3.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, and checks for a signature-block receipt and an enrolled-decoy alert. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
+On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.3.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, checks for a signature-block receipt and an enrolled-decoy alert, then switches the disposable VM into shadow mode to check the allow and would-block paths. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
 
 ## Measurement and operations
 
@@ -40,3 +40,7 @@ For Windows, the current path is the on-demand AMSI command. Driver implementati
 The Cloudflare Worker example aggregates submissions by day and 12-hex SHA-256 prefix in D1. Create a D1 database, apply `cloudflare-worker/schema.sql`, bind it as `DB`, and configure a strong `SHIELDBOT_REPORT_TOKEN` Worker secret. Deploy `cloudflare-worker/worker.mjs` in an account you control. No downloader or monitor submits reports automatically.
 
 A single report requires `shieldbot prevalence https://YOUR_WORKER/v1/report SHA256 --consent` and a matching local token. The Worker stores only a day, prefix, and count. The provider can still observe connection metadata, and reporting a rare prefix can reveal a likely file. Counts represent submissions, including possible repeated submissions. [D1 Worker bindings](https://developers.cloudflare.com/d1/worker-api/)
+
+## Optional signed-distribution trust pins
+
+On Debian or Ubuntu, install `python3-apt` for the packaged system interpreter. Refresh your authenticated APT indices and use `shieldbot trust-distro --origin Ubuntu bash coreutils` to print executable SHA-256 pins from the exact installed versions. The command requires an approved trusted APT origin, downloads the archives through APT with unauthenticated downloads disabled, and verifies each archive against the index SHA-256 before reading its executable contents. Package scripts never run. Review the digests, install the manifest as a root-owned `/var/lib/shieldbot/trusted.sha256`, and restart the scanner. Repeat after package versions change. CIRCL's known-file catalog can supply prevalence evidence for review. Presence in a known-file catalog does not establish that a file should be allowed. [APT package API](https://apt-team.pages.debian.net/python-apt/library/apt.package.html) · [CIRCL hashlookup](https://www.circl.lu/services/hashlookup/)
