@@ -67,6 +67,9 @@ class SyscallJEPAWorldModel:
         self.threshold = None
         self.transition_threshold = None
 
+    def _predict(self, features: np.ndarray) -> np.ndarray:
+        return features @ self.predictor
+
     def _score(self, sequences: Iterable[Sequence[Action]]) -> tuple[float | None, float | None]:
         if self.predictor is None or self.transition_nll is None:
             return None, None
@@ -76,7 +79,7 @@ class SyscallJEPAWorldModel:
             features, previous, next_ids = self._examples(sequence)
             if not next_ids.size:
                 continue
-            scores = np.sum((features @ self.predictor - self.target[next_ids]) ** 2, axis=1)
+            scores = np.sum((self._predict(features) - self.target[next_ids]) ** 2, axis=1)
             latent_scores.append(float(np.max(scores)))
             static_scores.append(float(np.max(self.transition_nll[previous, next_ids])))
         return (max(latent_scores, default=None), max(static_scores, default=None))

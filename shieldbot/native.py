@@ -13,6 +13,9 @@ from typing import Mapping, Sequence
 from .reality_sandbox import MAX_FILES, MAX_FILE_BYTES, MAX_PLAN_BYTES, FileVersion, safe_path
 
 
+ENTRYPOINT = "/run/shieldbot-executable"
+
+
 class ContainmentError(RuntimeError):
     pass
 
@@ -72,11 +75,13 @@ class LinuxBubble:
         if self.bwrap is None:
             raise ContainmentError("Bubblewrap with overlay support is required")
 
-    def _command(self, lower: Path, upper: Path, work: Path, argv: Sequence[str]) -> list[str]:
+    def _command(self, lower: Path, upper: Path, work: Path, argv: Sequence[str],
+                 staged: Path | None = None) -> list[str]:
+        entry_mount = ["--ro-bind", str(staged), ENTRYPOINT] if staged is not None else []
         return [
             self.bwrap, "--unshare-all", "--unshare-user", "--disable-userns",
             "--cap-drop", "ALL", "--die-with-parent", "--new-session", "--clearenv",
-            "--ro-bind", str(self.rootfs), "/", "--dev", "/dev", "--proc", "/proc",
+            "--ro-bind", str(self.rootfs), "/", *entry_mount, "--dev", "/dev", "--proc", "/proc",
             "--size", str(32 * 1024 * 1024), "--tmpfs", "/tmp",
             "--overlay-src", str(lower), "--overlay", str(upper), str(work), "/work",
             "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "HOME", "/work",
@@ -85,8 +90,9 @@ class LinuxBubble:
         ]
 
     async def run(self, argv: Sequence[str], base: Mapping[str, FileVersion],
-                  outputs: frozenset[str]) -> dict[str, bytes]:
-        if not argv or not PurePosixPath(argv[0]).is_absolute() or len(argv) > 64:
+                  outputs: frozenset[str], *, executable: bytes | None = None) -> dict[str, bytes]:
+        if (not argv or len(argv) > 64
+                or (executable is None and not PurePosixPath(argv[0]).is_absolute())):
             raise ValueError("provide a bounded argument list and an absolute guest executable")
         if len(base) > MAX_FILES or not outputs <= base.keys():
             raise ValueError("output paths must be declared in the launch snapshot")
@@ -102,8 +108,19 @@ class LinuxBubble:
                 candidate.parent.mkdir(parents=True, exist_ok=True)
                 if version.content is not None:
                     candidate.write_bytes(version.content)
+            staged = None
+            if executable is not None:
+                slot = self.rootfs / ENTRYPOINT.lstrip("/")
+                if slot.parent.is_symlink() or slot.is_symlink() or not slot.is_file():
+                    raise ContainmentError(f"rootfs needs a regular placeholder at {ENTRYPOINT}")
+                if type(executable) is not bytes or not 0 < len(executable) <= 32 * 1024 * 1024:
+                    raise ValueError("invalid executable snapshot")
+                staged = root / "entry"
+                staged.write_bytes(executable)
+                staged.chmod(0o500)
+                argv = (ENTRYPOINT, *argv[1:])
             child = await asyncio.create_subprocess_exec(
-                *self._command(lower, upper, work, argv), stdin=asyncio.subprocess.DEVNULL,
+                *self._command(lower, upper, work, argv, staged), stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
                 close_fds=True, start_new_session=True, env={"PATH": "/usr/bin:/bin"},
             )

@@ -16,7 +16,9 @@ from .jepa_world_model import SyscallJEPAWorldModel
 from .offline_replay import RecordedFrame, Route, replay
 from .openrouter_jury import Decision, Jury, JurySource, JuryVerdict, OfflineJury
 from .policy import IntentCache, binary_identity
+from .provenance import TraceSlice
 from .reality_sandbox import ArtifactStore, FileVersion
+from .receipts import attach_receipt
 from .semantic_hasher import MAX_EVENTS, Action, SyscallEvent, Tag, build_evidence
 
 # Reviewed files are independent of model output. Changes in these classes
@@ -48,10 +50,14 @@ class ShieldBotPipeline:
         self.egress = egress
         self.deadline = deadline_seconds
 
-    async def process_workload(self, name: str, events: Sequence[SyscallEvent], *,
+    async def process_workload(self, name: str, events: Sequence[SyscallEvent] | TraceSlice, *,
                                paths: Sequence[str], runner: Runner, digest: str | None = None,
                                telemetry_complete: bool = False) -> dict:
         started = time.perf_counter()
+        provenance = events if isinstance(events, TraceSlice) else None
+        if provenance is not None:
+            telemetry_complete = provenance.telemetry_complete
+            events = provenance.events
         prefix = tuple(islice(events, MAX_EVENTS + 1))
         evidence = build_evidence(prefix, telemetry_complete=telemetry_complete)
         signed_initial = self.intents.covers(digest, evidence)
@@ -65,6 +71,11 @@ class ShieldBotPipeline:
         snapshot = self.artifacts.snapshot(paths)
         report = {"workload": name, "gate": gate, "initial_evidence": evidence.wire(),
                   "local_score": local, "plan": None}
+        if provenance is not None:
+            report["provenance"] = {
+                "omitted_metadata_events": provenance.dropped_metadata_events,
+                "sensitive_source_to_sink": provenance.sensitive_source_to_sink,
+            }
         running = asyncio.create_task(runner(snapshot))
         jury = asyncio.create_task(self.jury.deliberate(evidence)) if gate == "JURY" else None
         tasks = [running, jury] if jury else [running]
@@ -74,7 +85,7 @@ class ShieldBotPipeline:
             result = running.result()
         except TimeoutError:
             report["state"] = "DEADLINE_EXPIRED"
-            return report
+            return attach_receipt(report)
         finally:
             for task in tasks:
                 if not task.done():
@@ -115,7 +126,7 @@ class ShieldBotPipeline:
         else:
             report["state"] = "UNRESOLVED"
         report["decision_time_ms"] = (time.perf_counter() - started) * 1000
-        return report
+        return attach_receipt(report)
 
 
 def _trace(syscalls: Sequence[str], resources: Sequence[str] | None = None) -> list[SyscallEvent]:
@@ -138,8 +149,8 @@ def build_sample_traces() -> dict[str, list[SyscallEvent]]:
     }
 
 
-def fixture_model() -> SyscallJEPAWorldModel:
-    model = SyscallJEPAWorldModel()
+def fixture_model(model: SyscallJEPAWorldModel | None = None) -> SyscallJEPAWorldModel:
+    model = model if model is not None else SyscallJEPAWorldModel()
     model.fit((
         (Action.OPEN, Action.QUERY, Action.READ, Action.WRITE, Action.CLOSE),
         (Action.OPEN, Action.READ, Action.CLOSE),

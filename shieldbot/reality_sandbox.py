@@ -40,6 +40,13 @@ class ReleaseReport:
     paths: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class RebaseReport:
+    status: str
+    paths: tuple[str, ...] = ()
+    plan: str | None = None
+
+
 class ArtifactStore:
     """Use a single DB transaction for conflict checking and multi-file publication."""
 
@@ -56,6 +63,10 @@ class ArtifactStore:
                 CREATE TABLE IF NOT EXISTS plan_baseline (
                     plan TEXT NOT NULL REFERENCES plans(id), path TEXT NOT NULL,
                     generation INTEGER NOT NULL, PRIMARY KEY(plan, path)
+                );
+                CREATE TABLE IF NOT EXISTS original_outputs (
+                    plan TEXT NOT NULL REFERENCES plans(id), path TEXT NOT NULL, content BLOB,
+                    PRIMARY KEY(plan, path)
                 );
                 CREATE TABLE IF NOT EXISTS changes (
                     plan TEXT NOT NULL REFERENCES plans(id), path TEXT NOT NULL,
@@ -93,7 +104,8 @@ class ArtifactStore:
                 total_size += len(content)
             if content != base[path].content:
                 entries.append((path, base[path].generation, content))
-        if total_size > MAX_PLAN_BYTES:
+        if (total_size > MAX_PLAN_BYTES
+                or sum(len(base[path].content or b"") for path, _, _ in entries) > MAX_PLAN_BYTES):
             raise ValueError("plan exceeds artifact byte budget")
         if not entries:
             return None
@@ -107,6 +119,8 @@ class ArtifactStore:
                            [(plan, *dependency) for dependency in dependencies])
             db.executemany("INSERT INTO changes VALUES (?, ?, ?, ?)",
                            [(plan, *entry) for entry in entries])
+            db.executemany("INSERT INTO original_outputs VALUES (?, ?, ?)",
+                           [(plan, path, base[path].content) for path, _, _ in entries])
         return plan
 
     def inspect(self, plan: str) -> dict[str, FileVersion]:
@@ -141,6 +155,62 @@ class ArtifactStore:
             db.execute("UPDATE plans SET status = 'APPROVED' WHERE id = ?", (plan,))
             return ReleaseReport("APPROVED", tuple(path for path, _, _ in rows))
 
+    def rebase(self, plan: str) -> RebaseReport:
+        """Prepare a new review plan after reconciling disjoint equal-size edits."""
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN")
+            status = db.execute("SELECT status FROM plans WHERE id = ?", (plan,)).fetchone()
+            if status is None:
+                raise KeyError(plan)
+            if status[0] != "PENDING":
+                return RebaseReport(status[0])
+            dependencies = dict(db.execute(
+                "SELECT path, generation FROM plan_baseline WHERE plan = ? ORDER BY path", (plan,)))
+            outputs = dict(db.execute("SELECT path, content FROM changes WHERE plan = ?", (plan,)))
+            originals = dict(db.execute("SELECT path, content FROM original_outputs WHERE plan = ?", (plan,)))
+            current = {path: self._read(db, path) for path in dependencies}
+        conflicts = []
+        changed = []
+        for path, generation in dependencies.items():
+            present = current[path]
+            if present.generation == generation:
+                continue
+            changed.append(path)
+            if path not in outputs or path not in originals:
+                conflicts.append(path)
+                continue
+            before, proposed = originals[path], outputs[path]
+            if before == present.content:
+                # A generation change with identical bytes can hide an ABA edit.
+                conflicts.append(path)
+                continue
+            if present.content == proposed:
+                continue
+            if (before is None or present.content is None or proposed is None
+                    or len(before) != len(present.content) or len(before) != len(proposed)):
+                conflicts.append(path)
+                continue
+            merged = bytearray(present.content)
+            for index, (base_byte, current_byte, proposed_byte) in enumerate(
+                zip(before, present.content, proposed, strict=True)
+            ):
+                if proposed_byte == base_byte:
+                    continue
+                if current_byte != base_byte and current_byte != proposed_byte:
+                    conflicts.append(path)
+                    break
+                merged[index] = proposed_byte
+            else:
+                outputs[path] = bytes(merged)
+        if conflicts:
+            return RebaseReport("CONFLICT_REVIEW_REQUIRED", tuple(conflicts))
+        if not changed:
+            return RebaseReport("UNCHANGED", plan=plan)
+        new_plan = self.stage(current, outputs)
+        if new_plan is None:
+            return RebaseReport("NO_REMAINING_EFFECTS", tuple(changed))
+        return RebaseReport("REBASED_REVIEW_REQUIRED", tuple(changed), new_plan)
+
     def discard(self, plan: str) -> ReleaseReport:
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -151,6 +221,7 @@ class ArtifactStore:
                 return ReleaseReport(record[0])
             db.execute("DELETE FROM changes WHERE plan = ?", (plan,))
             db.execute("DELETE FROM plan_baseline WHERE plan = ?", (plan,))
+            db.execute("DELETE FROM original_outputs WHERE plan = ?", (plan,))
             db.execute("UPDATE plans SET status = 'DISCARDED' WHERE id = ?", (plan,))
             return ReleaseReport("DISCARDED")
 
@@ -158,7 +229,7 @@ class ArtifactStore:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", required=True, type=Path)
-    parser.add_argument("action", choices=("inspect", "approve", "discard"))
+    parser.add_argument("action", choices=("inspect", "approve", "rebase", "discard"))
     parser.add_argument("plan")
     args = parser.parse_args()
     if not args.db.is_file():
@@ -176,7 +247,7 @@ def main() -> None:
             }
     else:
         try:
-            report = store.approve(args.plan) if args.action == "approve" else store.discard(args.plan)
+            report = getattr(store, args.action)(args.plan)
         except KeyError:
             parser.error("unknown plan")
         result = asdict(report)

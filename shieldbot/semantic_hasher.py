@@ -35,6 +35,7 @@ class Resource(StrEnum):
     DOCUMENT = "FILE_USER_DOC"
     BROWSER_CREDENTIAL = "FILE_BROWSER_CREDS"
     SECRET = "FILE_SECRET"
+    DECOY = "FILE_DECOY"
     WORKSPACE = "FILE_WORKSPACE"
     TEMP = "FILE_TMP_SHM"
     ANONYMOUS = "MEM_ANON_RW"
@@ -48,6 +49,7 @@ class Tag(StrEnum):
     WRITES_USER_DOCS = "WRITES_USER_DOCS"
     READS_BROWSER_CREDS = "READS_BROWSER_CREDS"
     READS_SECRET = "READS_SECRET"
+    TOUCHES_DECOY = "TOUCHES_DECOY"
     EXTERNAL_NETWORK = "EXTERNAL_NETWORK"
     EXECUTABLE_MEMORY = "EXECUTABLE_MEMORY"
     PROCESS_CONTROL = "PROCESS_CONTROL"
@@ -105,6 +107,8 @@ class SyscallEvent:
 
 def _tags(action: Action, resource: Resource) -> set[Tag]:
     tags = set()
+    if resource is Resource.DECOY:
+        tags.add(Tag.TOUCHES_DECOY)
     if resource is Resource.DOCUMENT and action in (Action.WRITE, Action.DELETE, Action.RENAME):
         tags.add(Tag.WRITES_USER_DOCS)
     if action in (Action.OPEN, Action.READ, Action.MAP):

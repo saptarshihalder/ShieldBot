@@ -120,16 +120,16 @@ class PolicyTests(unittest.TestCase):
 
     def test_audit_rules_require_distinct_peer_keys_and_review(self):
         rule = AuditRule(binary_identity(b"sample"), Action.WRITE, 100, 200)
-        first, second = [Ed25519PrivateKey.generate() for _ in range(2)]
+        first, second, third = [Ed25519PrivateKey.generate() for _ in range(3)]
         votes = {peer: key.sign(canonical(rule.signed_payload()))
-                 for peer, key in (("a", first), ("b", second), ("alias", first))}
-        keys = {"a": first.public_key(), "alias": first.public_key()}
+                 for peer, key in (("a", first), ("b", second), ("c", third), ("alias", first))}
+        keys = {"a": first.public_key(), "b": second.public_key(), "alias": first.public_key()}
         with self.assertRaises(PermissionError):
-            rule.export(keys, votes, quorum=2, approved=True, now=150)
-        keys["b"] = second.public_key()
+            rule.export(keys, votes, quorum=3, approved=True, now=150)
+        keys["c"] = third.public_key()
         with self.assertRaises(PermissionError):
-            rule.export(keys, votes, quorum=2, approved=False, now=150)
-        self.assertEqual(rule.export(keys, votes, quorum=2, approved=True, now=150)["rule"]["mode"],
+            rule.export(keys, votes, quorum=3, approved=False, now=150)
+        self.assertEqual(rule.export(keys, votes, quorum=3, approved=True, now=150)["rule"]["mode"],
                          "audit")
         self.assertTrue(rule.would_deny(rule.digest, Action.WRITE, now=150))
         self.assertFalse(rule.would_deny(rule.digest, Action.WRITE, now=200))

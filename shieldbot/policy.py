@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from .semantic_hasher import DIGEST, Action, Evidence, Tag
 
 MAX_AUDIT_TTL = 24 * 3600
+MIN_AUDIT_QUORUM = 3
 INTENT_SCHEMA = "shieldbot-intent-v1"
 AUDIT_SCHEMA = "shieldbot-audit-v1"
 
@@ -94,7 +95,7 @@ class AuditRule:
 
     def export(self, peer_keys: Mapping[str, Ed25519PublicKey],
                votes: Mapping[str, bytes], *, quorum: int, approved: bool, now: float) -> dict:
-        if approved is not True or quorum < 2 or not self.created_at <= now < self.expires_at:
+        if approved is not True or type(quorum) is not int or quorum < MIN_AUDIT_QUORUM or not self.created_at <= now < self.expires_at:
             raise PermissionError("audit export requires reviewer approval and unexpired peer quorum")
         payload = self.signed_payload()
         accepted = {}

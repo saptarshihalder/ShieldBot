@@ -1,4 +1,4 @@
-# ShieldBot
+# ShieldBot v2.0 · Chrono-Symbiote
 
 ShieldBot is a Linux containment research prototype. It runs a workload speculatively while a local filter and, when needed, an asynchronous model jury review normalized behavior. The design treats the process and its effects separately. A favorable verdict can put a particular batch of effects in front of a reviewer. The process itself stays in its original containment session until it exits.
 
@@ -8,9 +8,10 @@ Use Python 3.11 or later. The demo, benchmark smoke test, and unit tests run wit
 
 ```bash
 python -m pip install -r requirements.txt
-python -m shieldbot.daemon
-python -m shieldbot.daemon --json
-python -m shieldbot.benchmark
+python -m shieldbot demo
+python -m shieldbot demo --json
+python -m shieldbot benchmark
+python -m shieldbot benchmark --int8
 python -m unittest discover -s tests -v
 ```
 
@@ -44,7 +45,7 @@ flowchart TD
 - **Jury.** Prosecutor and defense run in parallel. The judge receives their closed-vocabulary findings and the original sanitized evidence. The entire jury has one deadline. A timeout, provider error, malformed answer, or exhausted quota produces abstention. Each escalation reserves up to three provider calls in a persistent SQLite budget. By default the relay allows 20 calls per rolling minute and 50 per rolling day. Check current limits for the configured account and models. Model IDs are operator configuration. [OpenRouter free models](https://openrouter.ai/collections/free-models/)
 - **File effects.** SQLite records proposed bytes, exact target paths, and the generation of every declared input and output. Reviewers inspect by plan ID and approve or discard through `ArtifactStore`. A concurrent edit, including a create-delete cycle, leaves the whole plan pending and returns the conflicting paths. Re-run from a fresh snapshot after resolving the conflict. Publication is transactional within the artifact store. The native runner exports only declared regular-file creates and updates.
 - **Network effects.** The native guest has its own network namespace with no uplink. The offline replay module serves bounded recorded fixtures to cooperating workloads and can compress fixture delays. Optional approved egress issues a fresh `HEAD` to a preconfigured HTTPS URL after a benign jury result and explicit review. It holds route names only, with no guest packets, URLs, headers, credentials, or payloads. The original guest stays isolated.
-- **Research controls.** Binary-scoped audit rules have a maximum 24-hour lifetime. Export needs explicit reviewer approval and signatures from at least two distinct trusted peer keys. A rule can report a matching operation as a hypothetical denial. The eBPF source is a scoped ring-buffer collector with a drop counter. It has no policy loader, generated code, signaling hook, or peer distribution. Recorded traffic can be replayed offline from bounded fixtures without connecting to the original server.
+- **Research controls.** Binary-scoped audit rules have a maximum 24-hour lifetime. Export needs explicit reviewer approval and signatures from at least three distinct trusted peer keys. A rule can report a matching operation as a hypothetical denial. The eBPF source is a scoped ring-buffer collector with a drop counter. It has no policy loader, generated code, signaling hook, or peer distribution. Recorded traffic can be replayed offline from bounded fixtures without connecting to the original server.
 
 ## Linux containment backend
 
@@ -52,7 +53,7 @@ flowchart TD
 
 Create the runner with `LinuxBubble(rootfs, scratch)` and call `await runner.run(guest_argv, snapshot, declared_outputs)`. It launches with private user, network, PID, and other namespaces, drops capabilities, clears the environment, attaches no terminal, and mounts the declared workspace as an overlay. A failure or timeout yields no collected output. Keep the root filesystem and scratch controlled by the VM operator. Never use the host's root filesystem as the guest image. Use a dedicated isolated VM for any untrusted sample.
 
-The native runner, optional kernel collector, and trace scorer are separate components. Production work includes a privileged collector loader, stable launch identity and FD-based resource classification, and a trusted adapter that supplies complete pre- and post-verdict events to the pipeline. The prototype clock acceleration applies to fixture replay. Native process time follows the host kernel. There is no Windows containment backend. [Microsoft ProjFS overview](https://learn.microsoft.com/en-us/windows/win32/projfs/projected-file-system)
+The native runner, optional kernel collector, and trace scorer are separate components. Production work includes a privileged collector loader, stable launch identity and FD-based resource classification, and a trusted adapter that supplies complete pre- and post-verdict events to the pipeline. The fixture replay can advance a logical clock over long delays. Native process time follows the host kernel. Linux time-namespace offsets are fixed before the first process enters the namespace, and the feature does not supply per-sleep time control. [Linux time namespaces](https://man7.org/linux/man-pages/man7/time_namespaces.7.html)
 
 ## Router or Pi relay
 
@@ -73,3 +74,28 @@ Run `python -m shieldbot.benchmark --train train.jsonl --calibration calibration
 A systems evaluation should also measure time to verdict, provider-call cost, containment startup, telemetry loss, conflicting publications, and attempted outbound effects. Compare local-only and jury-escalated configurations with identical input traces. Include compilers, package upgrades, browser/JIT workloads, and delayed behavior in the benign and robustness sets. [Forrest et al., 1996](https://www.cs.unm.edu/~forrest/publications/ieee-sp-96-unix.pdf) · [Wagner and Soto, 2002](https://www.cs.purdue.edu/homes/ninghui/readings/AccessControl/wagner_soto_ccs02.pdf)
 
 SOREL-20M provides a Windows PE cohort with static features and coarse behavioral tags. Treat it as a separate static baseline. A Linux runtime experiment needs its own labeled system-call sequences. [SOREL-20M](https://github.com/sophos/SOREL-20M)
+
+
+## Pre-execution scanning and quarantine
+
+`python -m shieldbot preexec ./program --denylist denied.sha256` checks a bounded regular-file snapshot against operator-supplied exact digests. Optional `--yara-rules rules.yar` (install `yara-x`) and `--clamav` (install ClamAV and its signatures) scan the same bytes locally. An unavailable configured scanner keeps the program on hold. A scan without a signature match still requires containment. To launch explicitly, add `--rootfs ROOTFS --scratch SCRATCH` and create an empty regular file at `ROOTFS/run/shieldbot-executable` beforehand. The supervised command launches the scanned snapshot through Bubblewrap. It does not intercept other processes. Kernel-wide fanotify enforcement and the trusted syscall adapter remain deployment work. [YARA-X Python API](https://virustotal.github.io/yara-x/docs/api/python/) · [ClamAV scanning](https://docs.clamav.net/manual/Usage/Scanning.html) · [Linux fanotify](https://man7.org/linux/man-pages/man7/fanotify.7.html)
+
+Use `--vault PRIVATE_DIRECTORY` to seal a blocked snapshot with an operator-supplied 32-byte key from `SHIELDBOT_VAULT_KEY` in hex. `python -m shieldbot restore PRIVATE_DIRECTORY RECORD_ID NEW_DESTINATION` authenticates the record and writes a new non-executable copy. Recovery works on artifacts explicitly sealed by ShieldBot.
+
+## Receipts and conflict review
+
+Run `python -m shieldbot demo --json > receipts.json` and open that JSON from `tray-ui/index.html`. The viewer runs locally and renders text without making network requests. Receipts list the local decision, supporting observations, jury provenance when applicable, and review IDs.
+
+Run `python -m shieldbot review --db demo.sqlite3 rebase PLAN_ID` to prepare a new plan from non-overlapping equal-length edits. Overlapping changes, conflicting deletions or length changes, and altered read-only dependencies still require manual resolution. Inspect and approve the **new** plan ID. SQLite checks generations again at approval.
+
+Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_trace`. Each frame identifies a process instance and optionally a resolved object instance. The slicer collapses a small allowlist of metadata-only events, preserves unresolved operations for review, and records coarse sensitive-source-to-sink associations. This is a replayable provenance heuristic. An operator-classified `FILE_DECOY` resource adds an explicit review signal.
+
+## Windows companion, packaging, and updates
+
+`python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. AMSI provider registration, ETW monitoring, VSS rollback, and ProjFS integration remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
+
+`packaging/deb/build.sh shieldbot_0.2.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
+
+## Benchmark provenance
+
+The CLI counts cases and elapsed time from the traces it actually evaluates, including a separate semantic policy score. `--int8` fits and calibrates the integer projection using the selected splits. `python -m shieldbot export-onnx --help` exports a trained projection graph with the optional `onnx` dependency. Trace preparation, embeddings, scoring thresholds, and the eBPF loader are outside that graph. Example results are smoke tests. VB100 certification requires the external evaluation. [Virus Bulletin VB100](https://virusbulletin.com/testing/vb100/)

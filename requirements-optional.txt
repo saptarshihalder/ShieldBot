@@ -1,0 +1,4 @@
+# Install with requirements.txt only for the corresponding optional adapters.
+yara-x>=1,<2
+onnx>=1.16,<2
+tuf>=6,<8

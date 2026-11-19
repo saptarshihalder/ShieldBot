@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo "Usage: packaging/deb/build.sh OUTPUT.deb" >&2
+    exit 2
+fi
+
+source_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+staging=$(mktemp -d)
+trap 'rm -rf -- "$staging"' EXIT HUP INT TERM
+
+install -d "$staging/DEBIAN" "$staging/usr/bin" \
+    "$staging/usr/lib/shieldbot/shieldbot" "$staging/usr/share/doc/shieldbot"
+cat > "$staging/DEBIAN/control" <<'CONTROL'
+Package: shieldbot
+Version: 0.2.0
+Architecture: all
+Maintainer: Saptarshi Halder <62690091+saptarshihalder@users.noreply.github.com>
+Depends: python3 (>= 3.11), python3-numpy, python3-aiohttp, python3-cryptography (>= 42)
+Suggests: bubblewrap, clamav
+Section: utils
+Priority: optional
+Description: ShieldBot supervised containment research prototype
+ A local CLI for reviewed artifact release, scanning, and trace experiments.
+CONTROL
+cat > "$staging/usr/bin/shieldbot" <<'SH'
+#!/bin/sh
+exec /usr/bin/python3 /usr/lib/shieldbot/shieldbot-entry.py "$@"
+SH
+chmod 755 "$staging/usr/bin/shieldbot"
+cat > "$staging/usr/lib/shieldbot/shieldbot-entry.py" <<'PY'
+from shieldbot.__main__ import main
+
+main()
+PY
+install -m 644 "$source_root"/shieldbot/*.py "$staging/usr/lib/shieldbot/shieldbot/"
+install -m 644 "$source_root/README.md" "$source_root/tray-ui/index.html" "$staging/usr/share/doc/shieldbot/"
+dpkg-deb --root-owner-group --build "$staging" "$1"

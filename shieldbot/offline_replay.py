@@ -36,3 +36,17 @@ async def replay(frames: Iterable[RecordedFrame], *, speed: float = 10.0) -> lis
         await asyncio.sleep(frame.delay_seconds / speed)
         replies.append((frame.route, frame.response))
     return replies
+
+
+def replay_timeline(frames: Iterable[RecordedFrame]) -> tuple[tuple[float, Route, bytes], ...]:
+    """Advance a logical clock over recorded fixture delays without waiting."""
+    timeline = []
+    elapsed = 0.0
+    for frame in frames:
+        elapsed += frame.delay_seconds
+        if (len(timeline) >= 64 or not math.isfinite(elapsed) or frame.delay_seconds < 0
+                or elapsed > 86400 or type(frame.route) is not Route
+                or type(frame.response) is not bytes or len(frame.response) > 64 * 1024):
+            raise ValueError("fixture exceeds logical replay limits")
+        timeline.append((elapsed, frame.route, frame.response))
+    return tuple(timeline)

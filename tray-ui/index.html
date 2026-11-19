@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+  <title>ShieldBot receipts</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101719; color: #e5eee9; }
+    body { max-width: 52rem; margin: 4rem auto; padding: 0 1.5rem; }
+    header { border-bottom: 1px solid #40534a; padding-bottom: 1.25rem; }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); margin: 0; }
+    h2 { margin: 0 0 .5rem; color: #b4edc9; font-size: 1.1rem; }
+    input { max-width: 100%; }
+    article { margin-top: 1rem; border: 1px solid #40534a; border-radius: .5rem; padding: 1.25rem; }
+    p, li { line-height: 1.45; }
+    code { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ShieldBot receipts</h1>
+    <p><label for="report">Open a local JSON receipt or report</label></p>
+    <input id="report" type="file" accept=".json,application/json">
+    <p id="status" role="status"></p>
+  </header>
+  <main id="results"></main>
+  <script>
+    const input = document.querySelector("#report");
+    const results = document.querySelector("#results");
+    const status = document.querySelector("#status");
+    let selection = 0;
+
+    function element(tag, value) {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      return node;
+    }
+
+    function show(item, index) {
+      const receipt = item?.receipt ?? item;
+      if (receipt?.schema !== "shieldbot-receipt-v1" || typeof receipt.summary !== "string"
+          || typeof receipt.decision !== "string" || !Array.isArray(receipt.observations)
+          || receipt.observations.some(value => typeof value !== "string")) {
+        throw new Error("Unsupported receipt format.");
+      }
+      const card = document.createElement("article");
+      card.append(element("h2", typeof item.workload === "string" ? item.workload : "Receipt " + (index + 1)));
+      card.append(element("code", receipt.decision));
+      card.append(element("p", receipt.summary));
+      if (receipt.observations.length) {
+        const list = document.createElement("ul");
+        for (const observation of receipt.observations) list.append(element("li", observation));
+        card.append(list);
+      }
+      if (typeof receipt.artifact_plan === "string") {
+        const plan = element("p", "Artifact plan ");
+        plan.append(element("code", receipt.artifact_plan));
+        card.append(plan);
+      }
+      return card;
+    }
+
+    input.addEventListener("change", async () => {
+      const current = ++selection;
+      results.replaceChildren();
+      status.textContent = "";
+      const file = input.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 2 * 1024 * 1024) throw new Error("Choose a JSON report smaller than 2 MiB.");
+        const document = JSON.parse(await file.text());
+        if (current !== selection) return;
+        const rows = Array.isArray(document) ? document : [document];
+        if (!rows.length || rows.length > 1000) throw new Error("Expected 1–1000 receipts.");
+        results.replaceChildren(...rows.map(show));
+        status.textContent = rows.length + (rows.length === 1 ? " receipt loaded." : " receipts loaded.");
+      } catch (error) {
+        if (current === selection) status.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>
