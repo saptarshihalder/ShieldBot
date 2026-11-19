@@ -39,6 +39,14 @@
 
     function show(item, index) {
       const receipt = item?.receipt ?? item;
+      if (receipt?.schema === "shieldbot-service-v1" && typeof receipt.event === "string"
+          && typeof receipt.summary === "string" && typeof receipt.decision === "string") {
+        const card = document.createElement("article");
+        card.append(element("h2", receipt.event.replaceAll("_", " ")));
+        card.append(element("code", receipt.decision));
+        card.append(element("p", receipt.summary));
+        return card;
+      }
       if (receipt?.schema !== "shieldbot-receipt-v1" || typeof receipt.summary !== "string"
           || typeof receipt.decision !== "string" || !Array.isArray(receipt.observations)
           || receipt.observations.some(value => typeof value !== "string")) {

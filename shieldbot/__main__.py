@@ -5,8 +5,8 @@ import importlib
 import sys
 
 _COMMANDS = {
-    "demo": "daemon", "witness-demo": "witness_demo", "review": "reality_sandbox", "preexec": "preexec",
-    "restore": "vault", "benchmark": "benchmark", "relay": "relay",
+    "demo": "daemon", "alerts": "alerts", "witness-demo": "witness_demo", "review": "reality_sandbox", "preexec": "preexec",
+    "service": "service", "static-model": "research.static_model", "recovery-drill": "research.recovery_drill", "restore": "vault", "benchmark": "benchmark", "relay": "relay",
     "export-onnx": "quantized", "updates": "updates", "windows-scan": "windows",
 }
 
@@ -14,6 +14,11 @@ _COMMANDS = {
 def main() -> None:
     if len(sys.argv) < 2 or sys.argv[1] in {"-h", "--help"}:
         print("ShieldBot commands: " + ", ".join(_COMMANDS))
+        return
+    if sys.argv[1] == "--version":
+        from . import __version__
+
+        print(__version__)
         return
     command = sys.argv.pop(1)
     module = _COMMANDS.get(command)

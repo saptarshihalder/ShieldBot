@@ -11,14 +11,16 @@ staging=$(mktemp -d)
 trap 'rm -rf -- "$staging"' EXIT HUP INT TERM
 
 install -d "$staging/DEBIAN" "$staging/usr/bin" \
-    "$staging/usr/lib/shieldbot/shieldbot" "$staging/usr/share/doc/shieldbot"
+    "$staging/usr/lib/shieldbot/shieldbot" "$staging/usr/share/doc/shieldbot" \
+    "$staging/lib/systemd/system" "$staging/etc/default" "$staging/usr/share/shieldbot"
 cat > "$staging/DEBIAN/control" <<'CONTROL'
 Package: shieldbot
 Version: 0.3.0
 Architecture: all
 Maintainer: Saptarshi Halder <62690091+saptarshihalder@users.noreply.github.com>
-Depends: python3 (>= 3.11), python3-numpy, python3-aiohttp, python3-cryptography (>= 42)
-Suggests: bubblewrap, clamav
+Depends: python3 (>= 3.11), python3-numpy, python3-aiohttp, python3-cryptography (>= 40)
+Recommends: clamav-daemon, clamav-freshclam
+Suggests: bubblewrap
 Section: utils
 Priority: optional
 Description: ShieldBot supervised containment research prototype
@@ -29,6 +31,18 @@ cat > "$staging/usr/bin/shieldbot" <<'SH'
 exec /usr/bin/python3 /usr/lib/shieldbot/shieldbot-entry.py "$@"
 SH
 chmod 755 "$staging/usr/bin/shieldbot"
+cat > "$staging/usr/bin/shieldbotd" <<'SH'
+#!/bin/sh
+exec /usr/bin/shieldbot service "$@"
+SH
+chmod 755 "$staging/usr/bin/shieldbotd"
+install -m 755 "$source_root"/packaging/deb/postinst "$source_root"/packaging/deb/prerm \
+    "$source_root"/packaging/deb/postrm "$staging/DEBIAN/"
+install -m 644 "$source_root/packaging/deb/shieldbot.service" "$staging/lib/systemd/system/"
+install -m 644 "$source_root/packaging/deb/shieldbot.default" "$staging/etc/default/shieldbot"
+printf '%s\n' /etc/default/shieldbot > "$staging/DEBIAN/conffiles"
+install -m 644 "$source_root/signatures/default.yar" "$staging/usr/share/shieldbot/"
+install -m 644 "$source_root/LICENSE" "$staging/usr/share/doc/shieldbot/copyright"
 cat > "$staging/usr/lib/shieldbot/shieldbot-entry.py" <<'PY'
 from shieldbot.__main__ import main
 

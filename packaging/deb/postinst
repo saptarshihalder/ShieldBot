@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+
+if [ "$1" = configure ]; then
+    umask 077
+    install -d -m 0755 /var/lib/shieldbot /var/lib/shieldbot/decoys
+    python3 - <<'PY'
+import os
+from pathlib import Path
+
+root = Path("/var/lib/shieldbot")
+items = {
+    root / "vault.key": (os.urandom(32).hex() + "\n", 0o600),
+    root / "decoys/project-notes.txt": ("ShieldBot decoy. This is a fictional project document.\n", 0o644),
+    root / "decoys/ssh-backup.txt": ("ShieldBot decoy. This contains no SSH credentials.\n", 0o644),
+    root / "decoys/wallet-backup.txt": ("ShieldBot decoy. This contains no wallet credentials.\n", 0o644),
+}
+for path, (data, mode) in items.items():
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
+    except FileExistsError:
+        continue
+    with os.fdopen(fd, "w", encoding="ascii") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fchmod(stream.fileno(), mode)
+        os.fsync(stream.fileno())
+PY
+    if command -v deb-systemd-helper >/dev/null 2>&1; then
+        deb-systemd-helper unmask shieldbot.service >/dev/null || true
+        if deb-systemd-helper --quiet was-enabled shieldbot.service; then
+            deb-systemd-helper enable shieldbot.service >/dev/null || true
+        fi
+        deb-systemd-helper update-state shieldbot.service >/dev/null || true
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        deb-systemd-invoke restart shieldbot.service >/dev/null || true
+    fi
+fi

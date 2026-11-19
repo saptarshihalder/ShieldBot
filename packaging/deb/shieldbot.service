@@ -1,0 +1,17 @@
+[Unit]
+Description=ShieldBot Linux execution scanner
+After=local-fs.target
+
+[Service]
+Type=simple
+Environment=SHIELDBOT_MODE=enforce
+EnvironmentFile=-/etc/default/shieldbot
+ExecStart=/usr/bin/shieldbotd --mode ${SHIELDBOT_MODE} --use-default-clamd --decoy /var/lib/shieldbot/decoys/project-notes.txt --decoy /var/lib/shieldbot/decoys/ssh-backup.txt --decoy /var/lib/shieldbot/decoys/wallet-backup.txt
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=2s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

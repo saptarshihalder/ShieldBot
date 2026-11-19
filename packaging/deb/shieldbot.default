@@ -1,0 +1,2 @@
+# Set shadow to record would-block decisions without denying execution.
+SHIELDBOT_MODE=enforce

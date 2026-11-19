@@ -80,12 +80,14 @@ class PreExecutionGate:
         self._denied = frozenset(denied_digests)
         self._scanners = tuple(scanners)
 
-    def inspect(self, executable: bytes) -> ScanReceipt:
+    def inspect(self, executable: bytes, *, trusted: frozenset[str] = frozenset()) -> ScanReceipt:
         if type(executable) is not bytes or not 0 < len(executable) <= MAX_EXECUTABLE_BYTES:
             raise ValueError("invalid executable snapshot")
         digest = binary_identity(executable)
         if digest in self._denied:
             return ScanReceipt(digest, "BLOCKED_SIGNATURE", ("local_sha256",))
+        if digest in trusted:
+            return ScanReceipt(digest, "TRUSTED_HASH")
         hits, unavailable = [], []
         for name, scanner in self._scanners:
             try:
