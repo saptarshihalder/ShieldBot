@@ -5,3 +5,6 @@ __pycache__/
 *.sqlite3-*
 *.pem
 .env
+/build/
+/dist/
+/*.egg-info/

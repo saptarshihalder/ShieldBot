@@ -13,7 +13,7 @@ shieldbot witness-demo --divergent
 
 User-space code is Apache-2.0. The eBPF and kernel code is GPL-2.0-only. [User-space license](LICENSE) · [Kernel license](ebpf/COPYING)
 
-To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.3.0_all.deb` and install with `sudo apt install ./shieldbot_0.3.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md).
+To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.3.0_all.deb` and install with `sudo apt install ./shieldbot_0.3.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
 
 ## Run locally
 

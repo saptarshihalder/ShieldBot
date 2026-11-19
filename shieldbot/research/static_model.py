@@ -152,6 +152,7 @@ def main() -> None:
                 import hashlib
                 from tempfile import TemporaryDirectory
 
+                elf_features(content)
                 if hashlib.sha256(content).hexdigest() != args.trusted_sha256:
                     raise ValueError("clean input does not match its independently supplied digest")
                 upx = shutil.which("upx", path="/usr/bin:/bin")
@@ -165,10 +166,11 @@ def main() -> None:
                     packed_bytes = packed.read_bytes()
                     if len(packed_bytes) > 32 * 1024 * 1024:
                         raise ValueError("packed fixture exceeds 32 MiB")
+                    features = elf_features(packed_bytes)
                     with args.output.open("xb") as stream:
                         stream.write(packed_bytes)
                 result = {"sha256": hashlib.sha256(packed_bytes).hexdigest(), "label": 0,
-                          "packed_clean": True, "features": elf_features(packed_bytes)}
+                          "packed_clean": True, "features": features}
     except (ValueError, OSError, ImportError, subprocess.SubprocessError) as error:
         parser.exit(2, f"static model: {error}\n")
     print(json.dumps(result, indent=2))

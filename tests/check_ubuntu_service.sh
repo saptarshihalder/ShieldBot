@@ -33,11 +33,11 @@ fixture.chmod(0o700)
 try:
     subprocess.run([fixture], check=True)
 except OSError as error:
-    if error.errno != errno.EACCES:
+    if error.errno != errno.EPERM:
         raise
 else:
     raise SystemExit("expected execution to be denied")
-print("EICAR fixture got EACCES from execution permission gate")
+print("EICAR fixture got EPERM from execution permission gate")
 PY
 cat /var/lib/shieldbot/decoys/project-notes.txt >/dev/null
 for _ in 1 2 3 4 5; do

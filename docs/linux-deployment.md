@@ -17,11 +17,11 @@ The root service marks the filesystem containing `/`. Additional filesystems req
 
 The decoys are ordinary local text files and their events generate alerts. ShieldBot does not place actual key material in the decoys. The service avoids process-wide stops for decoy access. This prevents stopping an unrelated legitimate program that opened a decoy, such as an indexer.
 
-The optional vault CLI accepts a key through `SHIELDBOT_VAULT_KEY`. Keep the packaged key file root-only. An execution denial emits a reason. It does not automatically copy every denied executable into the vault.
+The optional vault CLI accepts `SHIELDBOT_VAULT_KEY` or an operator-owned private key file. Pass `--vault-key-file /var/lib/shieldbot/vault.key` with a deliberate `preexec --vault` operation. For that vault, list IDs with `shieldbot restore VAULT --list --key-file KEY`, or restore an authenticated copy with `shieldbot restore VAULT RECORD DESTINATION --key-file KEY`. Keep the packaged key file root-only. An execution denial emits a reason. It does not automatically copy every denied executable into the vault.
 
 ## Ubuntu VM smoke test
 
-On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.3.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EACCES`, and checks for a signature-block receipt and an enrolled-decoy alert. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
+On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.3.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, and checks for a signature-block receipt and an enrolled-decoy alert. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
 
 ## Measurement and operations
 
@@ -34,3 +34,9 @@ The offline static model CLI consumes separately labeled EMBER PE features or lo
 The nightly metadata workflow requires an abuse.ch Auth-Key and a clean hash manifest. It builds unsigned exact-hash candidates and rejects clean-corpus collisions. Provide a separate trusted TUF publishing service before promotion into production. ShieldBot's TUF client can fetch verified targets for review. [MalwareBazaar API](https://bazaar.abuse.ch/api/) · [TUF repository specification](https://theupdateframework.github.io/specification/latest/)
 
 For Windows, the current path is the on-demand AMSI command. Driver implementation, driver certification and signing, third-party benchmark submissions, and any deployment to other people's computers are independent milestones.
+
+## Optional prevalence collection
+
+The Cloudflare Worker example aggregates submissions by day and 12-hex SHA-256 prefix in D1. Create a D1 database, apply `cloudflare-worker/schema.sql`, bind it as `DB`, and configure a strong `SHIELDBOT_REPORT_TOKEN` Worker secret. Deploy `cloudflare-worker/worker.mjs` in an account you control. No downloader or monitor submits reports automatically.
+
+A single report requires `shieldbot prevalence https://YOUR_WORKER/v1/report SHA256 --consent` and a matching local token. The Worker stores only a day, prefix, and count. The provider can still observe connection metadata, and reporting a rare prefix can reveal a likely file. Counts represent submissions, including possible repeated submissions. [D1 Worker bindings](https://developers.cloudflare.com/d1/worker-api/)

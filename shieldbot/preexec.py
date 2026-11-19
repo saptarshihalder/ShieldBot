@@ -115,7 +115,8 @@ def main() -> None:
     parser.add_argument("--rootfs", type=Path)
     parser.add_argument("--scratch", type=Path)
     parser.add_argument("--guest-arg", action="append", default=[])
-    parser.add_argument("--vault", type=Path, help="seal a blocked sample using SHIELDBOT_VAULT_KEY")
+    parser.add_argument("--vault", type=Path, help="seal a blocked sample explicitly")
+    parser.add_argument("--vault-key-file", type=Path)
     args = parser.parse_args()
     if bool(args.rootfs) != bool(args.scratch):
         parser.error("provide both --rootfs and --scratch to launch")
@@ -135,7 +136,9 @@ def main() -> None:
             receipt = gate.inspect(executable)
         report = asdict(receipt)
         if args.vault and receipt.status == "BLOCKED_SIGNATURE":
-            report["vault_record"] = ArtifactVault.from_env(args.vault).seal(executable)
+            vault = (ArtifactVault.from_key_file(args.vault, args.vault_key_file) if args.vault_key_file
+                     else ArtifactVault.from_env(args.vault))
+            report["vault_record"] = vault.seal(executable)
         print(json.dumps(report, indent=2))
     except (OSError, ImportError, ValueError, RuntimeError, TimeoutError) as error:
         parser.exit(2, f"{error}\n")
