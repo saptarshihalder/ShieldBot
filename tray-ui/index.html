@@ -48,6 +48,9 @@
       card.append(element("h2", typeof item.workload === "string" ? item.workload : "Receipt " + (index + 1)));
       card.append(element("code", receipt.decision));
       card.append(element("p", receipt.summary));
+      if (receipt.release_proof === "TWO_WITNESSES_REQUIRED") {
+        card.append(element("p", "Two signed witnesses required for approval."));
+      }
       if (receipt.observations.length) {
         const list = document.createElement("ul");
         for (const observation of receipt.observations) list.append(element("li", observation));

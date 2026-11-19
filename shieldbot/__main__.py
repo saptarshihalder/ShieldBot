@@ -5,7 +5,7 @@ import importlib
 import sys
 
 _COMMANDS = {
-    "demo": "daemon", "review": "reality_sandbox", "preexec": "preexec",
+    "demo": "daemon", "witness-demo": "witness_demo", "review": "reality_sandbox", "preexec": "preexec",
     "restore": "vault", "benchmark": "benchmark", "relay": "relay",
     "export-onnx": "quantized", "updates": "updates", "windows-scan": "windows",
 }

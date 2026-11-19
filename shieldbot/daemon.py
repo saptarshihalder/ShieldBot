@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass, field
 from itertools import islice
 from pathlib import Path
+from types import MappingProxyType
 from tempfile import TemporaryDirectory
 from typing import Awaitable, Callable, Mapping, Sequence
 
@@ -17,9 +18,10 @@ from .offline_replay import RecordedFrame, Route, replay
 from .openrouter_jury import Decision, Jury, JurySource, JuryVerdict, OfflineJury
 from .policy import IntentCache, binary_identity
 from .provenance import TraceSlice
-from .reality_sandbox import ArtifactStore, FileVersion
+from .reality_sandbox import ArtifactStore, FileVersion, SnapshotConflict
 from .receipts import attach_receipt
 from .semantic_hasher import MAX_EVENTS, Action, SyscallEvent, Tag, build_evidence
+from .witness import RunIdentity
 
 # Reviewed files are independent of model output. Changes in these classes
 # require a new investigation, even if a provider labels the trace benign.
@@ -52,7 +54,14 @@ class ShieldBotPipeline:
 
     async def process_workload(self, name: str, events: Sequence[SyscallEvent] | TraceSlice, *,
                                paths: Sequence[str], runner: Runner, digest: str | None = None,
-                               telemetry_complete: bool = False) -> dict:
+                               telemetry_complete: bool = False, run: RunIdentity | None = None) -> dict:
+        protected_store = self.artifacts.witnesses_required
+        if protected_store and (not isinstance(run, RunIdentity) or not set(run.outputs) <= set(paths)):
+            raise ValueError("witnessed work requires an identified run with declared outputs")
+        if run is not None:
+            if digest is not None and digest != run.executable:
+                raise ValueError("executable digest contradicts the identified run")
+            digest = run.executable
         started = time.perf_counter()
         provenance = events if isinstance(events, TraceSlice) else None
         if provenance is not None:
@@ -76,7 +85,7 @@ class ShieldBotPipeline:
                 "omitted_metadata_events": provenance.dropped_metadata_events,
                 "sensitive_source_to_sink": provenance.sensitive_source_to_sink,
             }
-        running = asyncio.create_task(runner(snapshot))
+        running = asyncio.create_task(runner(MappingProxyType(snapshot)))
         jury = asyncio.create_task(self.jury.deliberate(evidence)) if gate == "JURY" else None
         tasks = [running, jury] if jury else [running]
         try:
@@ -114,15 +123,25 @@ class ShieldBotPipeline:
         elif verdict and verdict.verdict is Decision.MALICIOUS:
             report["state"] = "WITHHELD_BY_JURY"
         elif signed or benign or gate == "LOCAL_REVIEW":
-            plan = self.artifacts.stage(snapshot, result.writes)
+            try:
+                plan = self.artifacts.stage(snapshot, result.writes, run=run)
+            except SnapshotConflict:
+                report["state"] = "SNAPSHOT_RERUN_REQUIRED"
+                report["decision_time_ms"] = (time.perf_counter() - started) * 1000
+                return attach_receipt(report)
             network_plan = None
-            if benign and self.egress is not None:
+            protected_store = protected_store or self.artifacts.witnesses_required
+            if protected_store and result.network_routes:
+                report["network_state"] = "WITHHELD_BY_WITNESS_POLICY"
+            elif benign and self.egress is not None:
                 try:
                     network_plan = self.egress.stage(result.network_routes)
                 except ValueError:
                     report["network_state"] = "WITHHELD_BY_EGRESS_POLICY"
             report.update(plan=plan, network_plan=network_plan,
                           state="REVIEW_REQUIRED" if plan or network_plan else "NO_EFFECTS")
+            if plan and protected_store:
+                report["release_proof"] = "TWO_WITNESSES_REQUIRED"
         else:
             report["state"] = "UNRESOLVED"
         report["decision_time_ms"] = (time.perf_counter() - started) * 1000

@@ -4,6 +4,7 @@ from __future__ import annotations
 from .semantic_hasher import Tag
 
 _REASONS = {
+    "SNAPSHOT_RERUN_REQUIRED": "The input snapshot changed and the witnessed run must be repeated.",
     "DEADLINE_EXPIRED": "The assessment expired and no effects were staged.",
     "WITHHELD_BY_LOCAL_POLICY": "Local policy withheld the workload's effects.",
     "WITHHELD_BY_JURY": "The advisory jury returned a malicious verdict and effects were withheld.",
@@ -36,6 +37,6 @@ def attach_receipt(report: dict) -> dict:
         "summary": _REASONS[state],
         "observations": observations,
         "artifact_plan": report["plan"], "network_plan": report.get("network_plan"),
-        "jury": report.get("jury"),
+        "jury": report.get("jury"), "release_proof": report.get("release_proof"),
     }
     return report

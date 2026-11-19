@@ -99,3 +99,36 @@ Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_
 ## Benchmark provenance
 
 The CLI counts cases and elapsed time from the traces it actually evaluates, including a separate semantic policy score. `--int8` fits and calibrates the integer projection using the selected splits. `python -m shieldbot export-onnx --help` exports a trained projection graph with the optional `onnx` dependency. Trace preparation, embeddings, scoring thresholds, and the eBPF loader are outside that graph. Example results are smoke tests. VB100 certification requires the external evaluation. [Virus Bulletin VB100](https://virusbulletin.com/testing/vb100/)
+
+## Witnessed release
+
+ShieldBot can require independent evidence of the exact files a job proposes to publish. This mode fits reproducible builds, deterministic reports, and data exports with a small reference implementation. Useful initial candidates are jobs whose output can be derived independently from a frozen input snapshot. The [Reproducible Builds definition](https://reproducible-builds.org/docs/definition/) describes the underlying byte-for-byte criterion.
+
+```bash
+python -m shieldbot witness-demo
+python -m shieldbot witness-demo --divergent
+```
+
+Both demos produce the same clean-looking telemetry. In the second demo the candidate changes one total. The replay and the reference independently calculate the original total. ShieldBot publishes the matching report and withholds the changed one. Demo witnesses run locally with ephemeral keys.
+
+```mermaid
+flowchart TD
+    A["Frozen inputs and recipe"] --> B["Candidate run"]
+    A --> C["Clean replay"]
+    A --> D["Independent reference"]
+    B --> E["Proposed effects"]
+    C --> F["Signed output digests"]
+    D --> F
+    E --> G["Verify exact match"]
+    F --> G
+    G -->|Match| H["Reviewer approval"]
+    G -->|Divergence| I["Hold plan"]
+    H --> J["Atomic publication"]
+```
+
+1. Pin two distinct Ed25519 public keys when creating a fresh protected database with `python -m shieldbot review --db witnessed.sqlite3 init-witnessed --replay-key PUBLIC_HEX --reference-key PUBLIC_HEX`. The policy persists for subsequent clients. Treat the SQLite file and its directory as trusted broker state.
+2. Supply a `RunIdentity` when staging. It binds the executable digest, operator-reviewed recipe digest, and complete output scope. The recipe should commit to any environment and toolchain settings needed to reproduce the result. The broker binds the challenge to the plan nonce, file generations, and input bytes. Scope includes unchanged outputs and explicitly missing outputs.
+3. Get the challenge with `python -m shieldbot review --db witnessed.sqlite3 challenge PLAN_ID`. The challenge contains the input snapshot digests and output paths, without the candidate output digests. Give both lanes the challenge and frozen inputs. The replay lane repeats the job in a separately provisioned offline environment. The reference lane computes the expected files using a reviewed implementation or trusted precomputed output. Each signs its own result with `Challenge.attest` after checking the bytes and the independently established run identity. Keep private keys outside the workload and provision the lanes separately.
+4. Submit the array of two signed statements with `python -m shieldbot review --db witnessed.sqlite3 approve PLAN_ID --proof proofs.json`. The broker verifies both signatures and matches every output against the staged bytes. It records the accepted proof and publishes in one SQLite transaction. Changed dependencies require a fresh run and signed proof. Brokered network release stays disabled for witnessed workspaces.
+
+The current implementation supplies the protocol, release gate, and local demo. Deployment supplies the independent workers, pinned identities, input acquisition, and key custody. The guarantee covers the declared bytes and their recorded inputs. Shared compromised inputs, keys, or toolchains can produce agreeing but unsafe results. Keep nondeterministic desktop jobs in the existing supervised containment workflow.
