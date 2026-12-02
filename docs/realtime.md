@@ -26,7 +26,7 @@ Each inspected regular file gets a JSON Lines receipt with its SHA-256 and count
 
 Windows also checks nonempty snapshots with AMSI. Both platforms support `--denylist FILE` and optional `--yara-rules FILE` (install `yara-x`). The built-in exact signature is the EICAR test digest. Detection breadth on Linux depends on the rules, denylist and models supplied. The watcher includes stored and deflated ZIP entries under the same bounds as `shieldbot scan`. It skips links, Windows reparse points, other volumes and special files. It inspects the unnamed Windows data stream. Oversized snapshots and unsupported ZIP entries generate incomplete records.
 
-Notifications arrive after the filesystem change. A short-lived file may disappear before inspection. Applications can open files in the intake folder before a verdict. Keep the endpoint's native real-time protection active. The separate Linux fanotify service can deny matching execution requests on monitored filesystems.
+Notifications arrive after the filesystem change. A short-lived file may disappear before inspection. Applications can open files in the intake folder before a verdict. Keep the endpoint's native real-time protection active. The separate Linux fanotify service can deny matching execution requests on monitored filesystems. Its optional `--elf-model FILE` checks untrusted executables against the calibrated ELF threshold before granting execution. Shadow mode records a would-block event. Enforce mode denies an on-time model hit. The service retains its 200 ms fail-open budget and records late hits separately.
 
 ## Release only approved bytes
 

@@ -9,6 +9,7 @@ import stat
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from collections import OrderedDict
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -17,7 +18,7 @@ from .intake import ContentReview, ExecutableReview, ReleaseFolder, is_link
 from .policy import binary_identity
 from .preexec import EICAR_SHA256, PreExecutionGate, YaraX, read_digests, read_snapshot
 from .scan import ArchiveBudget, FileScan
-from .windows import AmsiScanner, open_snapshot
+from .windows import AmsiScanner, directory_guard, open_snapshot
 
 
 class WatchedTree:
@@ -40,12 +41,32 @@ class WatchedTree:
         if self.fd is not None:
             os.close(self.fd)
 
+    @contextmanager
+    def directory(self, path):
+        if os.name == "nt":
+            with directory_guard(path) as opened:
+                yield opened
+            return
+        fd = os.dup(self.fd)
+        try:
+            for part in path.relative_to(self.root).parts:
+                if part == "..":
+                    raise ValueError("directory lies outside watch scope")
+                child = os.open(part, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY, dir_fd=fd)
+                os.close(fd)
+                fd = child
+            if os.fstat(fd).st_dev != self.info.st_dev:
+                raise ValueError("separate filesystem")
+            yield fd
+        finally:
+            os.close(fd)
+
     def paths(self, emit, directory=None, depth=0):
         directory = directory or self.root
         try:
-            with os.scandir(directory) as entries:
+            with self.directory(directory) as pinned, os.scandir(pinned) as entries:
                 for entry in entries:
-                    path = Path(entry.path)
+                    path = directory / entry.name
                     try:
                         info = path.lstat() if os.name == "nt" else entry.stat(follow_symlinks=False)
                     except FileNotFoundError:
@@ -64,7 +85,7 @@ class WatchedTree:
                         yield path
         except FileNotFoundError:
             return
-        except OSError as error:
+        except (OSError, ValueError) as error:
             emit(dict(type="incomplete", path=str(directory), reason=str(error)))
 
     def snapshot(self, path):
@@ -79,12 +100,7 @@ class WatchedTree:
                 if is_link(info) or info.st_dev != self.info.st_dev:
                     raise ValueError("reparse point or separate filesystem")
                 return read_snapshot(source, allow_empty=True)
-        directory = os.dup(self.fd)
-        try:
-            for part in parts[:-1]:
-                child = os.open(part, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY, dir_fd=directory)
-                os.close(directory)
-                directory = child
+        with self.directory(path.parent) as directory:
             fd = os.open(parts[-1], os.O_PATH | os.O_NOFOLLOW, dir_fd=directory)
             try:
                 info = os.fstat(fd)
@@ -94,8 +110,6 @@ class WatchedTree:
                     return read_snapshot(source, allow_empty=True)
             finally:
                 os.close(fd)
-        finally:
-            os.close(directory)
 
 
 class Inspector:

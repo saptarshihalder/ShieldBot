@@ -67,3 +67,5 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install . -r requirements-training.txt
       - run: python tests/check_model_export.py
+      - name: Verify an ELF model denial on a disposable mount
+        run: sudo "$(command -v python)" tests/check_linux_model_gate.py
