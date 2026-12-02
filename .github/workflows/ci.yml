@@ -34,6 +34,11 @@ jobs:
           shieldbot trust-distro --origin Ubuntu hello > "$RUNNER_TEMP/trusted.sha256"
           sha256sum /usr/bin/hello | cut -d ' ' -f 1 | grep -Fx -f "$RUNNER_TEMP/trusted.sha256"
 
+      - name: Scan with a local ClamAV fixture database
+        run: |
+          sudo apt-get install -y --no-install-recommends clamav-daemon
+          python3 tests/check_clamd_scan.py
+
   portable-smoke:
     runs-on: windows-2025
     steps:
