@@ -32,6 +32,30 @@ The demo uses synthetic traces and local replay fixtures. It stages compiler and
 
 To keep the demo plans, run `python -m shieldbot.daemon --artifact-db demo.sqlite3` and copy a plan ID from the output. Inspect the encoded contents and hashes with `python -m shieldbot.reality_sandbox --db demo.sqlite3 inspect PLAN_ID`. Use `approve` or `discard` in place of `inspect` to record your decision.
 
+## Scan a downloads folder on Linux
+
+`shieldbot scan ~/Downloads` uses the local ClamAV daemon when its standard socket is available, then falls back to an installed `clamscan` at startup. Install ClamAV and current definitions for this mode. To select engines explicitly, supply `--clamd-socket PATH` or `--clamav`, an exact SHA-256 denylist, or YARA-X rules. Each run prints the selected engines first.
+
+```bash
+shieldbot scan ~/Downloads --denylist denied.sha256
+shieldbot scan ~/Downloads --clamd-socket /run/clamav/clamd.ctl --yara-rules site.yar
+```
+
+The scanner reads stable regular-file snapshots, including files without an executable bit. It inspects stored and deflated ZIP members in memory, including one ZIP inside another. A match identifies the outer file, the chain of member names, the matched content's SHA-256 and the engine. Source files stay in place. Symlinks, special files and other filesystems are counted as exclusions. Select another mounted filesystem directly to scan it.
+
+JSON Lines output ends with totals for files, inspected ZIP members, matches, incomplete inspections and exclusions. Exit status is `1` for any match, `2` for a configuration error or an incomplete scan without a match, and `0` for a completed scan with no matches among the inspected objects. A run can contain both matches and gaps. Encrypted members, unsupported ZIP compression, scanner failures and size limits produce incomplete records. ShieldBot reads up to 32 MiB per file or member, 64 MiB of expanded data and 1,024 ZIP entries per outer file, and 100,000 filesystem entries per run. Other container formats receive the inspection provided by the configured engine.
+
+## Check a password offline
+
+Use the hash-ordered SHA-1 text export of Pwned Passwords, with one `HASH:count` pair per line. Build an index once per corpus version. A build needs roughly 28 bytes of free disk space per row and publishes to a new filename only after validating the entire input. [Pwned Passwords downloads](https://haveibeenpwned.com/Passwords)
+
+```bash
+shieldbot password-check build pwned-passwords-sha1.txt breaches.idx
+shieldbot password-check check breaches.idx
+```
+
+Enter the password at the hidden terminal prompt. ShieldBot looks it up locally and prints the occurrence count. Exit status is `1` for a known exposure, `0` for absence from this corpus and `2` for an error. An absent password can still be weak, reused or present in a newer breach. The command needs no account, network connection or vault export.
+
 ## How decisions and effects move
 
 ```mermaid
@@ -91,7 +115,7 @@ SOREL-20M provides a Windows PE cohort with static features and coarse behaviora
 
 ## Pre-execution scanning and quarantine
 
-`python -m shieldbot preexec ./program --denylist denied.sha256` checks a bounded regular-file snapshot against operator-supplied exact digests. Optional `--yara-rules rules.yar` (install `yara-x`) and `--clamav` (install ClamAV and its signatures) scan the same bytes locally. An unavailable configured scanner keeps the program on hold. A scan without a signature match still requires containment. To launch explicitly, add `--rootfs ROOTFS --scratch SCRATCH` and create an empty regular file at `ROOTFS/run/shieldbot-executable` beforehand. The supervised command launches the scanned snapshot through Bubblewrap. It does not intercept other processes. Kernel-wide fanotify enforcement and the trusted syscall adapter remain deployment work. [YARA-X Python API](https://virustotal.github.io/yara-x/docs/api/python/) · [ClamAV scanning](https://docs.clamav.net/manual/Usage/Scanning.html) · [Linux fanotify](https://man7.org/linux/man-pages/man7/fanotify.7.html)
+`python -m shieldbot preexec ./program --denylist denied.sha256` checks a bounded regular-file snapshot against operator-supplied exact digests. Optional `--yara-rules rules.yar` (install `yara-x`) and `--clamav` (install ClamAV and its signatures) scan the same bytes locally. An unavailable configured scanner keeps the program on hold. A scan without a signature match still requires containment. To launch explicitly, add `--rootfs ROOTFS --scratch SCRATCH` and create an empty regular file at `ROOTFS/run/shieldbot-executable` beforehand. The supervised command launches the scanned snapshot through Bubblewrap. It does not intercept other processes. For execution checks on a mounted Linux filesystem, use the packaged fanotify service. The trusted syscall adapter remains deployment work. [YARA-X Python API](https://virustotal.github.io/yara-x/docs/api/python/) · [ClamAV scanning](https://docs.clamav.net/manual/Usage/Scanning.html) · [Linux fanotify](https://man7.org/linux/man-pages/man7/fanotify.7.html)
 
 Use `--vault PRIVATE_DIRECTORY` to seal a blocked snapshot with an operator-supplied 32-byte key from `SHIELDBOT_VAULT_KEY` in hex. `python -m shieldbot restore PRIVATE_DIRECTORY RECORD_ID NEW_DESTINATION` authenticates the record and writes a new non-executable copy. Recovery works on artifacts explicitly sealed by ShieldBot.
 

@@ -5,8 +5,11 @@ import argparse
 import asyncio
 import json
 import os
+import socket
 import stat
+import struct
 import subprocess
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Protocol, Sequence
@@ -16,7 +19,15 @@ from .policy import binary_identity
 from .semantic_hasher import DIGEST
 from .vault import ArtifactVault
 
+EICAR_SHA256 = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 MAX_EXECUTABLE_BYTES = 32 * 1024 * 1024
+
+
+def read_digests(path: Path | None) -> frozenset[str]:
+    values = frozenset(path.read_text(encoding="ascii").split()) if path is not None else frozenset()
+    if any(not DIGEST.fullmatch(value) for value in values):
+        raise ValueError("hash files must contain exact lowercase SHA-256 digests")
+    return values
 
 
 class Scanner(Protocol):
@@ -35,21 +46,30 @@ def read_executable(path: Path) -> bytes:
     """Read a bounded regular file through one open descriptor."""
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     with os.fdopen(fd, "rb") as source:
-        initial = os.fstat(source.fileno())
-        if not stat.S_ISREG(initial.st_mode) or not 0 < initial.st_size <= MAX_EXECUTABLE_BYTES:
-            raise ValueError("expected a nonempty regular executable within the size limit")
-        content = source.read(MAX_EXECUTABLE_BYTES + 1)
-        final = os.fstat(source.fileno())
-        if (len(content) != initial.st_size or initial.st_size != final.st_size
-                or initial.st_mtime_ns != final.st_mtime_ns or initial.st_ctime_ns != final.st_ctime_ns):
-            raise ValueError("executable changed while it was read")
+        return read_snapshot(source, allow_empty=False)
+
+
+def read_snapshot(source, *, allow_empty: bool) -> bytes:
+    initial = os.fstat(source.fileno())
+    minimum = 0 if allow_empty else 1
+    if not stat.S_ISREG(initial.st_mode) or not minimum <= initial.st_size <= MAX_EXECUTABLE_BYTES:
+        raise ValueError("expected a regular file within the size limit")
+    content = source.read(initial.st_size + 1)
+    final = os.fstat(source.fileno())
+    if (len(content) != initial.st_size or initial.st_size != final.st_size
+            or initial.st_mtime_ns != final.st_mtime_ns or initial.st_ctime_ns != final.st_ctime_ns):
+        raise ValueError("file changed while it was read")
     return content
 
 
 class YaraX:
     def __init__(self, rules: Path) -> None:
         import yara_x
-        self._scanner = yara_x.Scanner(yara_x.compile(rules.read_text(encoding="utf-8")))
+        try:
+            compiled = yara_x.compile(rules.read_text(encoding="utf-8"))
+        except yara_x.CompileError as error:
+            raise ValueError(f"invalid YARA-X rules: {error}") from error
+        self._scanner = yara_x.Scanner(compiled)
         self._scanner.set_timeout(2)
 
     def scan(self, executable: bytes) -> bool:
@@ -72,6 +92,48 @@ class ClamAV:
         return result.returncode == 1
 
 
+class ClamdSocket:
+    """Scan via a local ClamAV daemon without starting a process in the permission path."""
+
+    def __init__(self, path: Path, timeout: float = 0.12) -> None:
+        self.path = path
+        self.timeout = timeout
+
+    def scan(self, content: bytes) -> bool:
+        deadline = time.monotonic() + self.timeout
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            def budget():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("ClamAV scan timed out")
+                connection.settimeout(remaining)
+
+            budget()
+            connection.connect(str(self.path))
+            connection.sendall(b"zINSTREAM\0")
+            for start in range(0, len(content), 65536):
+                budget()
+                chunk = content[start:start + 65536]
+                connection.sendall(struct.pack("!I", len(chunk)) + chunk)
+            budget()
+            connection.sendall(struct.pack("!I", 0))
+            reply = bytearray()
+            while b"\0" not in reply and len(reply) < 4096:
+                budget()
+                chunk = connection.recv(512)
+                if not chunk:
+                    break
+                reply.extend(chunk)
+        result, end, _ = reply.partition(b"\0")
+        if not end or len(result) > 4096 or not result.startswith(b"stream: "):
+            raise RuntimeError("unexpected ClamAV response")
+        if result.endswith(b" FOUND"):
+            return True
+        if result == b"stream: OK":
+            return False
+        raise RuntimeError("ClamAV could not complete the scan")
+
+
 class PreExecutionGate:
     def __init__(self, denied_digests: Sequence[str] = (),
                  scanners: Sequence[tuple[str, Scanner]] = ()) -> None:
@@ -83,6 +145,11 @@ class PreExecutionGate:
     def inspect(self, executable: bytes, *, trusted: frozenset[str] = frozenset()) -> ScanReceipt:
         if type(executable) is not bytes or not 0 < len(executable) <= MAX_EXECUTABLE_BYTES:
             raise ValueError("invalid executable snapshot")
+        return self.inspect_file(executable, trusted=trusted)
+
+    def inspect_file(self, executable: bytes, *, trusted: frozenset[str] = frozenset()) -> ScanReceipt:
+        if type(executable) is not bytes or len(executable) > MAX_EXECUTABLE_BYTES:
+            raise ValueError("invalid file snapshot")
         digest = binary_identity(executable)
         if digest in self._denied:
             return ScanReceipt(digest, "BLOCKED_SIGNATURE", ("local_sha256",))
@@ -126,7 +193,7 @@ def main() -> None:
             scanners.append(("yara_x", YaraX(args.yara_rules)))
         if args.clamav:
             scanners.append(("clamav", ClamAV()))
-        denied = args.denylist.read_text(encoding="ascii").split() if args.denylist else []
+        denied = read_digests(args.denylist)
         gate = PreExecutionGate(denied, scanners)
         executable = read_executable(args.executable)
         if args.rootfs:

@@ -59,6 +59,39 @@ class ServiceTests(unittest.TestCase):
             gate.set()
             monitor.close()
 
+    def test_late_signature_alert_without_second_permission_response(self):
+        group, emit = Mock(), Mock()
+        started, release = threading.Event(), threading.Event()
+        scanner = Mock()
+
+        def scan(content):
+            started.set()
+            release.wait(timeout=5)
+            return True
+
+        scanner.scan.side_effect = scan
+        now = [0.]
+        gate = PreExecutionGate(scanners=(("fixture", scanner),))
+        monitor = PermissionMonitor(group, CachedScanner(gate), enforce=True, emit=emit, clock=lambda: now[0])
+        try:
+            event = Event(FAN_OPEN_EXEC_PERM, os.open(self.path, os.O_RDONLY), 10)
+            monitor.accept(event, 0.2)
+            future = monitor.pending[0].future
+            self.assertTrue(started.wait(timeout=5))
+            now[0] = 0.3
+            monitor.flush()
+            group.respond.assert_called_once_with(event, deny=False)
+            release.set()
+            future.result(timeout=5)
+            monitor.flush()
+            monitor.flush()
+            self.assertEqual([entry.args for entry in emit.call_args_list],
+                             [("DEADLINE", "ALLOWED"), ("LATE_SIGNATURE_MATCH", "ALERT")])
+            group.respond.assert_called_once()
+        finally:
+            release.set()
+            monitor.close()
+
     def test_decoy_notification_and_mutating_file_invalidates_cache(self):
         group, emit = Mock(), Mock()
         gate = PreExecutionGate((self.digest,))

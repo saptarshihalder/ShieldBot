@@ -9,8 +9,6 @@ import os
 import queue
 import select
 import signal
-import socket
-import struct
 import stat
 import threading
 import time
@@ -19,10 +17,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .fanotify import FAN_OPEN, FAN_OPEN_EXEC_PERM, FAN_Q_OVERFLOW, Event, Fanotify
-from .preexec import MAX_EXECUTABLE_BYTES, PreExecutionGate, ScanReceipt, YaraX
-from .semantic_hasher import DIGEST
+from .preexec import (EICAR_SHA256, MAX_EXECUTABLE_BYTES, ClamdSocket, PreExecutionGate,
+                      ScanReceipt, YaraX, read_digests)
 
-_DEFAULT_DENY = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 _DEADLINE = 0.2
 _WORKERS = 4
 _MAX_PENDING = 32
@@ -30,6 +27,7 @@ _MAX_PENDING = 32
 _EXPLANATIONS = {
     "SIGNATURE_MATCH": "The executable matched a configured local signature.",
     "DEADLINE": "The execution scan exceeded the decision budget and execution was allowed.",
+    "LATE_SIGNATURE_MATCH": "The scanned snapshot matched a signature after the execution was allowed.",
     "OVERLOADED": "The scanner was busy and allowed this execution without a verdict.",
     "SCAN_UNAVAILABLE": "The file could not be scanned completely and execution was allowed.",
     "DECOY_OPEN": "A process opened an enrolled ShieldBot decoy. No contents were collected.",
@@ -47,47 +45,6 @@ class _ThreadLocalYara:
         if not hasattr(self.local, "scanner"):
             self.local.scanner = YaraX(self.rules)
         return self.local.scanner.scan(content)
-
-
-class ClamdSocket:
-    """Scan via a local ClamAV daemon without starting a process in the permission path."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-
-    def scan(self, content: bytes) -> bool:
-        deadline = time.monotonic() + 0.12
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-            def budget():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError("ClamAV scan timed out")
-                connection.settimeout(remaining)
-
-            budget()
-            connection.connect(str(self.path))
-            connection.sendall(b"zINSTREAM\0")
-            for start in range(0, len(content), 65536):
-                budget()
-                chunk = content[start:start + 65536]
-                connection.sendall(struct.pack("!I", len(chunk)) + chunk)
-            budget()
-            connection.sendall(struct.pack("!I", 0))
-            reply = bytearray()
-            while b"\0" not in reply and len(reply) < 4096:
-                budget()
-                chunk = connection.recv(512)
-                if not chunk:
-                    break
-                reply.extend(chunk)
-        result, end, _ = reply.partition(b"\0")
-        if not end or len(result) > 4096 or not result.startswith(b"stream: "):
-            raise RuntimeError("unexpected ClamAV response")
-        if result.endswith(b" FOUND"):
-            return True
-        if result == b"stream: OK":
-            return False
-        raise RuntimeError("ClamAV could not complete the scan")
 
 
 @dataclass(frozen=True)
@@ -156,6 +113,7 @@ class PermissionMonitor:
         self.clock = clock
         self.pending: list[Pending] = []
         self.running: set[concurrent.futures.Future] = set()
+        self.expired: set[concurrent.futures.Future] = set()
         self.workers = concurrent.futures.ThreadPoolExecutor(max_workers=_WORKERS)
 
     def accept(self, event: Event, deadline: float) -> None:
@@ -200,8 +158,7 @@ class PermissionMonitor:
         while pending:
             task = pending.pop(0)
             if self.clock() >= task.deadline:
-                task.future.cancel()
-                self.finish(task.event, "DEADLINE")
+                self.expire(task)
             elif not task.future.done():
                 self.pending.append(task)
             else:
@@ -213,13 +170,29 @@ class PermissionMonitor:
                     self.finish(task.event, "SCAN_UNAVAILABLE")
                     continue
                 if self.clock() >= task.deadline:
-                    self.finish(task.event, "DEADLINE")
+                    self.expire(task)
                 elif receipt.status == "BLOCKED_SIGNATURE":
                     self.finish(task.event, "SIGNATURE_MATCH")
                 elif receipt.status == "SCAN_UNAVAILABLE":
                     self.finish(task.event, "SCAN_UNAVAILABLE")
                 else:
                     self.finish(task.event)
+
+        for future in tuple(self.expired):
+            if not future.done():
+                continue
+            self.expired.remove(future)
+            try:
+                _, receipt = future.result()
+            except (OSError, ValueError, RuntimeError):
+                continue
+            if receipt.status == "BLOCKED_SIGNATURE":
+                self.emit("LATE_SIGNATURE_MATCH", "ALERT")
+
+    def expire(self, task: Pending) -> None:
+        self.finish(task.event, "DEADLINE")
+        if not task.future.cancel():
+            self.expired.add(task.future)
 
     def finish(self, event: Event, code: str | None = None) -> None:
         deny = code == "SIGNATURE_MATCH" and self.enforce
@@ -254,13 +227,6 @@ def _emit_to_journal(messages: queue.Queue) -> None:
                           "summary": _EXPLANATIONS[code]}), flush=True)
 
 
-def _digests(path: Path | None) -> frozenset[str]:
-    values = frozenset(path.read_text(encoding="ascii").split()) if path is not None else frozenset()
-    if any(not DIGEST.fullmatch(value) for value in values):
-        raise ValueError("hash files must contain exact lowercase SHA-256 digests")
-    return values
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mount", action="append", help="filesystem to monitor, default /")
@@ -288,7 +254,7 @@ def main() -> None:
                 clamd = candidate
         if clamd is not None:
             scanners.append(("clamav", ClamdSocket(clamd)))
-        gate = PreExecutionGate(tuple(_digests(args.denylist) | {_DEFAULT_DENY}), scanners)
+        gate = PreExecutionGate(tuple(read_digests(args.denylist) | {EICAR_SHA256}), scanners)
         group = Fanotify()
         for mount in args.mount or ["/"]:
             group.mark(mount, FAN_OPEN_EXEC_PERM, filesystem=True)
@@ -324,7 +290,7 @@ def main() -> None:
                 if metadata.st_uid != 0 or metadata.st_mode & 0o022:
                     raise PermissionError("packaged trust file must be root-owned and read-only to other users")
                 trusted = candidate
-        monitor = PermissionMonitor(group, CachedScanner(gate, _digests(trusted)),
+        monitor = PermissionMonitor(group, CachedScanner(gate, read_digests(trusted)),
                                     enforce=args.mode == "enforce", emit=emit)
         print(f"ShieldBot monitoring started in {args.mode} mode", flush=True)
         poller = select.poll()
