@@ -70,5 +70,47 @@ def main() -> None:
         raise SystemExit(1)
 
 
+class AmsiScanner:
+    def scan(self, data: bytes) -> bool:
+        return bool(data) and scan(data) in {"DETECTED", "BLOCKED_BY_ADMIN"}
+
+
+def open_snapshot(path: Path):
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True, winmode=0x800)
+    create = kernel.CreateFileW
+    create.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    create.restype = wintypes.HANDLE
+    final_name = kernel.GetFinalPathNameByHandleW
+    final_name.argtypes = (wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD)
+    final_name.restype = wintypes.DWORD
+    close = kernel.CloseHandle
+    close.argtypes = (wintypes.HANDLE,)
+    close.restype = wintypes.BOOL
+    handle = create(str(path), 0x80000000, 5, None, 3, 0x00200000, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        name = ctypes.create_unicode_buffer(32768)
+        size = final_name(handle, name, len(name), 0)
+        if not 0 < size < len(name):
+            raise OSError("cannot resolve opened Windows file")
+        expected = str(path)
+        if expected.startswith("\\\\"):
+            expected = "\\\\?\\UNC\\" + expected[2:]
+        else:
+            expected = "\\\\?\\" + expected
+        if name.value != expected:
+            raise ValueError("opened file resolves outside its expected path")
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except BaseException:
+        close(handle)
+        raise
+    return os.fdopen(fd, "rb")
+
+
 if __name__ == "__main__":
     main()

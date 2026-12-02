@@ -59,7 +59,8 @@ class EntryLimit(Exception):
 
 
 class FileScan:
-    def __init__(self, gate, emit):
+    def __init__(self, gate, emit, reviews=()):
+        self.reviews = reviews
         self.gate = gate
         self.emit = emit
         self.totals = Totals()
@@ -83,8 +84,17 @@ class FileScan:
         if receipt.unavailable:
             self.issue(path, members, "unavailable scanners: " + ", ".join(receipt.unavailable))
 
-        source = ZipBuffer(data)
         name = members[-1] if members else path
+        for review in self.reviews:
+            try:
+                finding = review(name, data)
+            except RuntimeError as error:
+                self.issue(path, members, str(error))
+            else:
+                if finding:
+                    self.emit(dict(type="review", path=path, members=members, sha256=receipt.digest,
+                                   **finding))
+        source = ZipBuffer(data)
         try:
             if not zipfile.is_zipfile(source):
                 if data.startswith((b"PK\x03\x04", b"PK\x05\x06")) or name.lower().endswith(".zip"):

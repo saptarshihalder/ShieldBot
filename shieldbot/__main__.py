@@ -5,7 +5,7 @@ import importlib
 import sys
 
 _COMMANDS = {
-    "scan": "scan", "password-check": "password_check",
+    "watch": "realtime", "scan": "scan", "password-check": "password_check",
     "demo": "daemon", "alerts": "alerts", "prevalence": "prevalence", "witness-demo": "witness_demo", "review": "reality_sandbox", "preexec": "preexec",
     "service": "service", "trust-distro": "distro_trust", "static-model": "research.static_model", "recovery-drill": "research.recovery_drill", "restore": "vault", "benchmark": "benchmark", "relay": "relay",
     "export-onnx": "quantized", "updates": "updates", "windows-scan": "windows",
