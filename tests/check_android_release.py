@@ -1,4 +1,6 @@
 """Exercise the signed ShieldBot Android release on a disposable emulator."""
+import hashlib
+import sqlite3
 import re
 import subprocess
 import sys
@@ -52,12 +54,11 @@ def tap(node):
 
 
 def begin():
-    tap(text("Full scan"))
-    tap(text("Start scan"))
+    tap(text("Scan this device"))
 
 
 def completed(matches):
-    text("Scan completed")
+    await_node(lambda n: n.get("text") == "Scan completed", "completed device scan", timeout=450)
     seen = await_node(
         lambda node: re.search(rf"\b{matches} matches · \d+ incomplete", node.get("text", "")),
         f"{matches} matches",
@@ -66,7 +67,10 @@ def completed(matches):
 
 
 def run(apk, evidence):
-    adb("install", apk)
+    adb("root")
+    adb("wait-for-device")
+    adb("install", "-g", apk)
+    adb("shell", "appops", "set", PACKAGE, "MANAGE_EXTERNAL_STORAGE", "deny")
     adb("shell", "mkdir", "-p", DOWNLOAD)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -75,6 +79,11 @@ def run(apk, evidence):
         with ZipFile(root / "shieldbot-archive.zip", "w", compression=ZIP_DEFLATED) as archive:
             archive.writestr("test-fixture.txt", EICAR)
         adb("push", root / "shieldbot-benign.txt", DOWNLOAD + "/shieldbot-benign.txt")
+        video_dir = "/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/Sent"
+        adb("shell", "mkdir -p '" + video_dir + "'")
+        sizes = [8 * 1024**2 + 1, 32 * 1024**2 + 1, 2 * 1024**3 + 17]
+        for size in sizes:
+            adb("shell", f"truncate -s {size} '{video_dir}/VID-{size}.mp4'")
         print(adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity"), flush=True)
         text("Ready")
 
@@ -100,7 +109,28 @@ def run(apk, evidence):
             "enabled Android all-files permission",
         )
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        text("Cancel scan")
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(2)
+        adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+        tap(text("Cancel scan"))
+        text("Scan cancelled")
+        tap(text("Resume scan"))
         completed(0)
+        db_path = root / "scan.sqlite"
+        db_path.write_bytes(adb("exec-out", "cat", f"/data/data/{PACKAGE}/databases/device.sqlite", binary=True))
+        with sqlite3.connect(db_path) as db:
+            for size in sizes:
+                expected = hashlib.sha256()
+                block = bytes(1024**2)
+                for _ in range(size // len(block)):
+                    expected.update(block)
+                expected.update(block[:size % len(block)])
+                row = db.execute("select bytes,sha256,results from files where path like ?",
+                                 (f"%/VID-{size}.mp4",)).fetchone()
+                assert row == (size, expected.hexdigest(), "[]"), (size, row)
+            assert db.execute("select count(*) from files where path like '%/base.apk'").fetchone()[0] > 0
+        print("Verified streamed media digests, installed APKs, backgrounding, cancellation and resume.", flush=True)
 
         adb("push", root / "shieldbot-eicar.txt", DOWNLOAD + "/shieldbot-eicar.txt")
         adb("push", root / "shieldbot-archive.zip", DOWNLOAD + "/shieldbot-archive.zip")

@@ -40,6 +40,10 @@ jobs:
           "./dist/${{ matrix.file }}" --help
           python tests/check_packaged_scan.py "./dist/${{ matrix.file }}"
           python -m unittest discover -s tests -p test_device.py -v
+      - name: Scan a folder-mounted Windows volume and resume
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: tests/check_mounted_windows.ps1 ./dist/ShieldBot.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ matrix.file }}

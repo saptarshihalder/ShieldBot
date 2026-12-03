@@ -111,12 +111,13 @@ def run_device(gate, emit, *, roots=None, resume=False, cancelled=lambda: False,
         seen_dirs = set()
         references = {}
         root_devs = {}
+        active_root = ""
 
         def progress(path, size=0, force=False):
             nonlocal last_update, last_commit
             now = time.monotonic()
             if force or now - last_update >= .3:
-                emit(dict(type="progress", path=str(path), **{**asdict(totals),
+                emit(dict(type="progress", path=str(path), volume=str(active_root), **{**asdict(totals),
                           "bytes_read": totals.bytes_read + size}))
                 last_update = now
             if now - last_commit >= 1:
@@ -130,6 +131,8 @@ def run_device(gate, emit, *, roots=None, resume=False, cancelled=lambda: False,
                        (os.fsencode(path.parent), reason, os.fsencode(path)))
 
         def examine(path, root):
+            nonlocal active_root
+            active_root = root
             if cancelled():
                 raise ScanCancelled
             progress(path)

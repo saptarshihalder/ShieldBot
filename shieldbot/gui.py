@@ -40,6 +40,8 @@ class Dashboard:
         self.events = deque(maxlen=200)
         self.matches = deque(maxlen=200)
         self.sequence = 0
+        self.interrupted_counts = {}
+        self.active_scan_counts = Counter()
         self.stop = threading.Event()
         self.cancel = threading.Event()
 
@@ -57,6 +59,10 @@ class Dashboard:
                 self.jobs[job] = {**self.jobs[job], **record}
                 return
             if kind == "summary":
+                if job == "scan":
+                    self.active_scan_counts.update({key: record[key] for key in ("files", "members")})
+                    if record.get("path") == "Device":
+                        self.interrupted_counts = self.active_scan_counts.copy() if record.get("interrupted") else {}
                 self.counts.update({key: record[key] for key in ("files", "members")})
             if kind == "inspected":
                 self.counts.update(files=1, members=record["archive_members"])
@@ -66,6 +72,8 @@ class Dashboard:
             if kind in {"match", "incomplete", "review"}:
                 key = {"match": "matches", "incomplete": "incomplete", "review": "reviews"}[kind]
                 self.counts[key] += record.get("count", 1)
+                if job == "scan":
+                    self.active_scan_counts[key] += record.get("count", 1)
             self.sequence += 1
             self.events.appendleft({**record, "id": self.sequence, "job": job, "time": time.time()})
 
@@ -86,6 +94,10 @@ class Dashboard:
                 self.stop.clear()
             else:
                 self.cancel.clear()
+                self.active_scan_counts.clear()
+                if resume:
+                    self.counts.subtract(self.interrupted_counts)
+                    self.interrupted_counts.clear()
         threading.Thread(target=self.run, args=(job, path, resume), daemon=True).start()
 
     def run(self, job, path, resume=False):

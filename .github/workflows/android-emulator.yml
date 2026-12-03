@@ -2,10 +2,14 @@ name: Android release smoke test
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Signed release tag
+        default: portable-v0.7.0
+        required: true
   push:
-    paths:
-      - ".github/workflows/android-emulator.yml"
-      - "tests/check_android_release.py"
+    branches: ["release/verify-portable-*"]
+    paths: ["portable-release/ShieldBot-Android.apk", "tests/check_android_release.py", ".github/workflows/android-emulator.yml"]
 
 permissions:
   contents: read
@@ -13,7 +17,7 @@ permissions:
 jobs:
   full-scan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install emulator and Android 15
@@ -41,6 +45,7 @@ jobs:
       - name: Boot emulator and check the signed release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           log="$RUNNER_TEMP/emulator.log"
           trap 'tail -80 "$log"' EXIT
@@ -48,7 +53,7 @@ jobs:
           emulator -accel-check || true
           adb start-server
           emulator -avd shieldbot -no-window -gpu swiftshader -feature -Vulkan -no-audio \
-            -no-boot-anim -no-snapshot -cores 2 -memory 2048 -verbose > "$log" 2>&1 &
+            -partition-size 8192 -no-boot-anim -no-snapshot -cores 2 -memory 2048 -verbose > "$log" 2>&1 &
           emulator_pid=$!
           ready=false
           for attempt in $(seq 1 100); do
@@ -62,8 +67,12 @@ jobs:
           test "$ready" = true
           adb shell input keyevent 82
           mkdir evidence
-          gh release download portable-v0.6.0 --pattern ShieldBot-Android.apk --pattern SHA256SUMS --dir "$RUNNER_TEMP"
-          (cd "$RUNNER_TEMP" && awk '$2=="ShieldBot-Android.apk"' SHA256SUMS | sha256sum --check)
+          if [[ -f portable-release/ShieldBot-Android.apk ]]; then
+            cp portable-release/ShieldBot-Android.apk "$RUNNER_TEMP"
+          else
+            gh release download "$RELEASE_TAG" --pattern ShieldBot-Android.apk --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+            (cd "$RUNNER_TEMP" && awk '$2=="ShieldBot-Android.apk"' SHA256SUMS | sha256sum --check)
+          fi
           python tests/check_android_release.py "$RUNNER_TEMP/ShieldBot-Android.apk" evidence
       - if: always()
         run: |

@@ -144,7 +144,7 @@ function renderState() {
   byId("scan-progress").hidden = !scanning;
   byId("cancel-scan").disabled = scan?.status === "stopping";
   text("scan-progress-title", scan?.status === "stopping" ? "Cancelling scan…" : scan?.full ? "Full scan in progress" : "Scan in progress");
-  text("scan-progress-path", scan ? [scan.path, number.format(scan.files || 0) + " files", number.format(scan.bytes_read || 0) + " bytes"].join(" · ") : "");
+  text("scan-progress-path", scan ? [scan.volume, scan.path, number.format(scan.files || 0) + " files", number.format(scan.bytes_read || 0) + " bytes"].filter(Boolean).join(" · ") : "");
   const watchButton = document.querySelector('[data-action="watch"]');
   watchButton.disabled = status === "stopping" || watchRequest;
   text("watch-button-label", status === "stopping" ? "Stopping…" : watch ? "Stop watching" : "Watch a folder");

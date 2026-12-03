@@ -46,6 +46,7 @@ final class DeviceJob implements AutoCloseable {
     private long files, members, bytes, matches, gaps, pendingBytes;
     private long updated, committed;
     private String current = "";
+    private String selectedDigest = "";
     private boolean dirty;
     private boolean transaction;
 
@@ -70,7 +71,7 @@ final class DeviceJob implements AutoCloseable {
         db = context.openOrCreateDatabase(database, Context.MODE_PRIVATE, null);
         db.enableWriteAheadLogging();
         db.execSQL("create table if not exists job(active integer, version integer)");
-        db.execSQL("create table if not exists files(id text primary key, stamp text, bytes integer, members integer, results text, seen integer)");
+        db.execSQL("create table if not exists files(id text primary key, stamp text, bytes integer, members integer, results text, seen integer, path text, sha256 text)");
         db.execSQL("create table if not exists dirs(path text primary key, done integer)");
         db.execSQL("create index if not exists pending on dirs(done)");
         db.execSQL("create table if not exists report(kind text, detail text, location text, n integer, primary key(kind,location))");
@@ -113,6 +114,7 @@ final class DeviceJob implements AutoCloseable {
         }
         String summary = files + " files · " + members + " archive members\n" + matches + " matches · " + gaps +
             " incomplete\n" + (bytes + pendingBytes) + " bytes · Definitions v" + scanner.version;
+        if (!selectedDigest.isEmpty()) summary += "\nSHA-256 " + selectedDigest;
         listener.update(current, summary, dirty || force);
         dirty = false;
         updated = now;
@@ -176,8 +178,8 @@ final class DeviceJob implements AutoCloseable {
                 throw new IOException("File changed during scan");
             }
             long entries = scanner.members - beforeMembers;
-            db.execSQL("insert or replace into files values(?,?,?,?,?,1)",
-                new Object[]{id, stamp, read, entries, findings.toString()});
+            db.execSQL("insert or replace into files values(?,?,?,?,?,1,?,?)",
+                new Object[]{id, stamp, read, entries, findings.toString(), path.toString(), scanner.lastDigest});
             apply(findings, path, label);
             bytes += read;
             members += entries;
@@ -248,6 +250,7 @@ final class DeviceJob implements AutoCloseable {
             try (InputStream in = context.getContentResolver().openInputStream(single)) {
                 if (in == null) throw new IOException("Document unavailable");
                 scanner.file(current, in);
+                selectedDigest = scanner.lastDigest;
                 files = scanner.files;
                 bytes = scanner.bytesRead;
                 members = scanner.members;
