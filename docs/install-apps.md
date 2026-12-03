@@ -13,12 +13,12 @@ chmod +x ShieldBot-linux-x64
 ./ShieldBot-linux-x64
 ```
 
-**Full scan** inspects readable files on Windows fixed and removable drives with drive letters, and on Linux's root and block-device mounts. It leaves links, special files, and network mounts outside the scan. It reports permission and scan limits as incomplete checks. Files and individual archive members have a 32 MiB limit. **Cancel scan** stops at the next file boundary.
+**Scan this device** scans mounted local volumes and prioritizes installed programs and startup targets. File and folder scans remain available. Device scans stream readable files of any size, show bytes processed, and keep a local SQLite checkpoint. **Resume scan** inventories the volumes again, reuses completed checks for unchanged files and rechecks changed files. Protected locations and archive inspection budgets appear in coverage details.
 
 ## Android
 
 Android 8 or later can run the sideloaded `ShieldBot-Android.apk`. Open the downloaded file on the phone and approve installation from the app that opened it in Android settings if prompted.
 
-**Choose a file** uses Android's file picker. **Full scan** checks readable files in shared storage and on Android 11 or newer includes mounted removable storage that Android exposes. A full scan needs all-files access on Android 11 or later, or the storage permission on supported earlier releases. Android isolates private app and system data. ShieldBot runs the scan while its app is open. The APK checks the bundled SHA-256 indicators and reads ZIP members within its size, nesting and entry limits. Files and members larger than 8 MiB appear as incomplete. Files stay on the device.
+**Scan this device** inspects shared storage, exposed SD cards, and the base and split APKs of visible installed apps. Android 11 and later require all-files access for shared storage. Earlier versions use the storage permission. Android protects private app data. The foreground scan continues when you leave the app. Use the scan notification to return or cancel. **Resume scan** continues an interrupted device scan. **Choose a file** uses Android's document picker. Ordinary files, including large videos, are streamed through the local engine. Archive expansion, entry and nesting budgets are reported separately from detections.
 
-Verify downloads with `SHA256SUMS` from the same GitHub release. [Release downloads](https://github.com/saptarshihalder/ShieldBot/releases/tag/portable-v0.6.0)
+Verify downloads with `SHA256SUMS` from the same GitHub release. [Release downloads](https://github.com/saptarshihalder/ShieldBot/releases/tag/portable-v0.7.0)

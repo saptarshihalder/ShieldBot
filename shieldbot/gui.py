@@ -19,6 +19,7 @@ from .preexec import PreExecutionGate
 from .realtime import Inspector, WatchedTree, monitor
 from .scan import FileScan
 from .volumes import local_volumes
+from .device import run_device, resumable
 
 ASSETS = Path(__file__).with_name("dashboard")
 ROUTES = {"/": "index.html", "/app.css": "app.css", "/app.js": "app.js",
@@ -37,6 +38,7 @@ class Dashboard:
         self.jobs = {}
         self.counts = Counter()
         self.events = deque(maxlen=200)
+        self.matches = deque(maxlen=200)
         self.sequence = 0
         self.stop = threading.Event()
         self.cancel = threading.Event()
@@ -46,11 +48,14 @@ class Dashboard:
             return dict(version=__version__, default_path=self.default, platform=sys.platform,
                         definitions=self.pack.version, signatures=len(self.pack.hashes),
                         watch_available=self.watch_available, jobs=self.jobs.copy(),
-                        counts=dict(self.counts), events=list(self.events))
+                        resumable=resumable(), counts=dict(self.counts), events=sorted({e["id"]: e for e in (*self.matches, *self.events)}.values(), key=lambda e: -e["id"]))
 
     def record(self, job, record):
         with self.lock:
             kind = record["type"]
+            if kind == "progress":
+                self.jobs[job] = {**self.jobs[job], **record}
+                return
             if kind == "summary":
                 self.counts.update({key: record[key] for key in ("files", "members")})
             if kind == "inspected":
@@ -60,11 +65,14 @@ class Dashboard:
                 self.jobs[job] = {**self.jobs[job], "status": "running"}
             if kind in {"match", "incomplete", "review"}:
                 key = {"match": "matches", "incomplete": "incomplete", "review": "reviews"}[kind]
-                self.counts[key] += 1
+                self.counts[key] += record.get("count", 1)
             self.sequence += 1
             self.events.appendleft({**record, "id": self.sequence, "job": job, "time": time.time()})
 
-    def start(self, job, value, *, full=False):
+            if kind == "match":
+                self.matches.appendleft(self.events[0])
+
+    def start(self, job, value, *, full=False, resume=False):
         if not full and (not isinstance(value, str) or not value or len(value) > 4096 or "\0" in value):
             raise ValueError("Enter a file or folder path.")
         path = None if full else Path(os.path.abspath(Path(value).expanduser()))
@@ -78,9 +86,9 @@ class Dashboard:
                 self.stop.clear()
             else:
                 self.cancel.clear()
-        threading.Thread(target=self.run, args=(job, path), daemon=True).start()
+        threading.Thread(target=self.run, args=(job, path, resume), daemon=True).start()
 
-    def run(self, job, path):
+    def run(self, job, path, resume=False):
         def report(record):
             self.record(job, record)
 
@@ -91,20 +99,13 @@ class Dashboard:
                     self.pack = pack
             gate = PreExecutionGate(pack=pack)
             if job == "scan":
-                targets = [path] if path is not None else local_volumes()
-                if not targets:
-                    raise ValueError("No local drives were found.")
-                report(dict(type="started", path=str(path) if path else "Local drives"))
-                for target in targets:
+                report(dict(type="started", path=str(path) if path else "Device"))
+                if path is None:
+                    run_device(gate, report, roots=local_volumes(), cancelled=self.cancel.is_set, resume=resume)
+                else:
+                    FileScan(gate, report, cancelled=self.cancel.is_set).run(path)
                     if self.cancel.is_set():
-                        break
-                    with self.lock:
-                        self.jobs[job] = {**self.jobs[job], "path": str(target)}
-                    scanner = FileScan(gate, report, cancelled=self.cancel.is_set,
-                                       entry_limit=100_000 if path else None)
-                    scanner.run(target)
-                if self.cancel.is_set():
-                    report(dict(type="cancelled"))
+                        report(dict(type="cancelled"))
             else:
                 from .intake import is_link
 
@@ -211,8 +212,8 @@ class Handler(BaseHTTPRequestHandler):
                 dashboard.stop_watch()
             elif self.path == "/api/cancel":
                 dashboard.cancel_scan()
-            elif self.path == "/api/full":
-                dashboard.start("scan", None, full=True)
+            elif self.path in {"/api/full", "/api/resume"}:
+                dashboard.start("scan", None, full=True, resume=self.path == "/api/resume")
             elif self.path in {"/api/scan", "/api/watch"}:
                 dashboard.start(self.path.split("/")[-1], data.get("path"))
             else:

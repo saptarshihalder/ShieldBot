@@ -116,14 +116,14 @@ class Definitions:
         with path.open("rb") as stream:
             return cls(stream.read(LIMIT + 1))
 
-    def match(self, data, digest):
+    def match(self, data, digest, kind=None):
         def evidence(rule, **details):
             return dict(rule_id=rule["id"], meaning=rule["meaning"], source=rule["source"], **details)
 
         if digest in self.hashes:
             return (evidence(self.hashes[digest], sha256=digest),)
         hits = []
-        kind = file_format(data)
+        kind = kind or file_format(data)
         for (fmt, start, end), (matcher, rules) in self.groups.items():
             if fmt == kind:
                 offsets = matcher.find(data, start, end)

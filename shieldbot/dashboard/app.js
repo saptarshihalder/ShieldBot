@@ -137,13 +137,14 @@ function renderState() {
   const scanning = Boolean(scan);
   const watch = jobs.watch;
   const status = watch?.status || "inactive";
-  text("scan-button-label", scanning ? "Scanning…" : "Run a scan");
+  text("scan-button-label", scanning ? "Scanning…" : "Scan this device");
   document.querySelector('[data-action="scan"]').disabled = scanning;
   document.querySelector('[data-action="full"]').disabled = scanning;
+  document.querySelector('[data-action="resume"]').hidden = scanning || !state.resumable;
   byId("scan-progress").hidden = !scanning;
   byId("cancel-scan").disabled = scan?.status === "stopping";
   text("scan-progress-title", scan?.status === "stopping" ? "Cancelling scan…" : scan?.full ? "Full scan in progress" : "Scan in progress");
-  text("scan-progress-path", scan?.path || "");
+  text("scan-progress-path", scan ? [scan.path, number.format(scan.files || 0) + " files", number.format(scan.bytes_read || 0) + " bytes"].join(" · ") : "");
   const watchButton = document.querySelector('[data-action="watch"]');
   watchButton.disabled = status === "stopping" || watchRequest;
   text("watch-button-label", status === "stopping" ? "Stopping…" : watch ? "Stop watching" : "Watch a folder");
@@ -194,6 +195,13 @@ document.querySelectorAll("[data-action]").forEach((button) => {
         watchRequest = false;
         await refresh();
       }
+      return;
+    }
+    if (action === "full" || action === "resume") {
+      button.disabled = true;
+      try { await request(action, {}); }
+      catch (error) { text("connection", error.message); byId("connection").hidden = false; }
+      await refresh();
       return;
     }
     const scan = action === "scan";

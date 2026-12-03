@@ -1,4 +1,4 @@
-# ShieldBot 0.6.0
+# ShieldBot 0.7.0
 
 [![CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml/badge.svg)](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
 
@@ -6,11 +6,11 @@ ShieldBot blocks configured executable signatures on monitored Linux filesystems
 
 ## Open the desktop dashboard
 
-Run `shieldbot gui` to open the local protection console in your browser. Use **Run a scan** for a file or folder, **Full scan** for readable local drives, and **Watch a folder** to inspect changes while the dashboard is running. Open an activity entry to see its scan receipt, or export the latest 200 events from the Activity tab. The dashboard uses native definitions and stores its session history in memory.
+Run `shieldbot gui` to open the local protection console in your browser. Choose **Scan this device** to inspect local volumes, installed software and desktop startup targets. **Resume scan** continues an interrupted device scan. File and folder scans and real-time folder watches are available from the same dashboard. Device scans keep a local checkpoint. The Activity tab shows findings, coverage details and exportable receipts.
 
 The dashboard is included with the Python and Debian packages. Install `".[realtime]"` from the checkout to enable folder watching. Stop the dashboard with Ctrl+C in its terminal.
 
-Download **ShieldBot.exe** for Windows, **ShieldBot-linux-x64** for Ubuntu 24.04 x64 or **ShieldBot-Android.apk** for Android. The desktop launchers open the local dashboard without a separate Python install. [Desktop and Android downloads](https://github.com/saptarshihalder/ShieldBot/releases/tag/portable-v0.6.0) · [Installation and scan coverage](docs/install-apps.md)
+Download **ShieldBot.exe** for Windows, **ShieldBot-linux-x64** for Ubuntu 24.04 x64 or **ShieldBot-Android.apk** for Android. The desktop launchers open the local dashboard without a separate Python install. [Desktop and Android downloads](https://github.com/saptarshihalder/ShieldBot/releases/tag/portable-v0.7.0) · [Installation and scan coverage](docs/install-apps.md)
 
 ## Real-time detection demo
 
@@ -33,7 +33,7 @@ shieldbot witness-demo --divergent
 
 User-space code is Apache-2.0. The eBPF and kernel code is GPL-2.0-only. [User-space license](LICENSE) · [Kernel license](ebpf/COPYING)
 
-To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.6.0_all.deb` and install with `sudo apt install ./shieldbot_0.6.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
+To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.7.0_all.deb` and install with `sudo apt install ./shieldbot_0.7.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
 
 ## Run locally
 
@@ -74,7 +74,7 @@ Magika identifies file types in watched folders. A renamed executable can trigge
 
 The scanner reads stable regular-file snapshots, including files without an executable bit. It inspects stored and deflated ZIP members in memory, including one ZIP inside another. A match identifies the outer file, the chain of member names, the matched content's SHA-256 and the engine. Source files stay in place. Symlinks, special files and other filesystems are counted as exclusions. Select another mounted filesystem directly to scan it.
 
-JSON Lines output ends with totals for files, inspected ZIP members, matches, incomplete inspections and exclusions. Exit status is `1` for any match, `2` for a configuration error or an incomplete scan without a match, and `0` for a completed scan with no matches among the inspected objects. A run can contain both matches and gaps. Encrypted members, unsupported ZIP compression, scanner failures and size limits produce incomplete records. ShieldBot reads up to 32 MiB per file or member, 64 MiB of expanded data and 1,024 ZIP entries per outer file, and 100,000 filesystem entries per run. Other container formats receive the inspection provided by the configured engine.
+JSON Lines output ends with totals for files, inspected ZIP members, matches, incomplete inspections and exclusions. Exit status is `1` for any match, `2` for a configuration error or an incomplete scan without a match, and `0` for a completed scan with no matches among the inspected objects. A run can contain both matches and gaps. Encrypted members, unsupported ZIP compression, scanner failures and archive inspection budgets produce incomplete records. Device and path scans stream ordinary files through SHA-256 and native content rules. Desktop ZIP inspection permits up to 64 MiB of expanded data and 1,024 entries per outer file. Run `shieldbot scan --device` for a complete sweep and add `--resume` to continue an interrupted one. Other container formats receive the inspection provided by the configured engine.
 
 ## Check a password offline
 
@@ -162,7 +162,7 @@ Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_
 
 `python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. The `watch` command also uses AMSI for live folder inspections. System-wide Windows execution interception and rollback remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
 
-`packaging/deb/build.sh shieldbot_0.6.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
+`packaging/deb/build.sh shieldbot_0.7.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
 
 ## Benchmark provenance
 

@@ -97,8 +97,15 @@ class PreExecutionGate:
         if type(executable) is not bytes or len(executable) > MAX_EXECUTABLE_BYTES:
             raise ValueError("invalid file snapshot")
         digest = binary_identity(executable)
+        return self.inspect_digest(digest, executable, executable, trusted=trusted)
+
+    @property
+    def needs_snapshot(self):
+        return bool(self._scanners)
+
+    def inspect_digest(self, digest, prefix, executable=None, *, kind=None, trusted=frozenset()):
         pack = self.pack
-        evidence = pack.match(executable, digest)
+        evidence = pack.match(prefix, digest, kind)
         if evidence:
             return ScanReceipt(digest, "BLOCKED_SIGNATURE", tuple(e["rule_id"] for e in evidence),
                                definition_version=pack.version, evidence=evidence)
@@ -108,6 +115,9 @@ class PreExecutionGate:
             return ScanReceipt(digest, "TRUSTED_HASH", definition_version=pack.version)
         hits, unavailable = [], []
         for name, scanner in self._scanners:
+            if executable is None:
+                unavailable.append(name)
+                continue
             try:
                 if scanner.scan(executable):
                     hits.append(name)

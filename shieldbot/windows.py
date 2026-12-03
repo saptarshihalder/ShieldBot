@@ -104,15 +104,18 @@ def _open_handle(path: Path, *, directory: bool):
         if tag[0] & 0x400 or bool(tag[0] & 0x10) != directory:
             raise ValueError("unexpected Windows file type or reparse point")
         name = ctypes.create_unicode_buffer(32768)
-        size = final_name(handle, name, len(name), 0)
+        guid = str(path).lower().startswith("\\\\?\\volume{")
+        size = final_name(handle, name, len(name), 1 if guid else 0)
         if not 0 < size < len(name):
             raise OSError("cannot resolve opened Windows file")
         expected = str(path)
-        if expected.startswith("\\\\"):
+        if guid:
+            pass
+        elif expected.startswith("\\\\"):
             expected = "\\\\?\\UNC\\" + expected[2:]
         else:
             expected = "\\\\?\\" + expected
-        if name.value != expected:
+        if os.path.normcase(name.value).rstrip("\\") != os.path.normcase(expected).rstrip("\\"):
             raise ValueError("opened file resolves outside its expected path")
         return handle
     except BaseException:
