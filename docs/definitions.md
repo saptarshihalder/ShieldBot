@@ -15,3 +15,9 @@ python -m tools.publish_definitions definition-feed /private/path/to/keys --pack
 ```
 
 Publish the complete metadata and targets directories from the same commit. Renew the timestamp within 30 days, including when the pack contents stay the same. Targets expire after 180 days and snapshots after 90. Rotate the root before its three-year expiry using the TUF root rotation procedure. [TUF specification](https://theupdateframework.github.io/specification/latest/)
+
+## Measuring coverage
+
+Run `python -m tools.evaluate_scanner CORPUS_DIRECTORY labels.jsonl` against an independently labeled set of regular files. Each row supplies `path`, `sha256`, `label` (benign or malicious), `family` (or package for benign files), and an ISO `date`. The evaluator verifies each digest, scans the bytes without execution, and reports matches, misses, false alarms, incomplete inspections and latency by run, with counts by family and month.
+
+A local smoke evaluation used 128 distinct executables and scripts from Debian's coreutils, bash, findutils, grep, sed, tar and gzip packages. Each file matched its locally installed package manifest. Native definitions v2 produced zero matches and zero incomplete scans. In this warm-cache run, the median was 0.178 ms per file and the 99th percentile was 0.819 ms, including snapshot and digest verification. This benign-only sample supplies no estimate of sensitivity to malware.
