@@ -1,0 +1,25 @@
+name: Publish signed portable release
+
+on:
+  push:
+    branches: [release/sign-portable-v0.6.0]
+    paths: [.github/workflows/sign-portable-release.yml, "portable-release/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - working-directory: portable-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=portable-v0.6.0
+          gh release download "$tag" --pattern 'ShieldBot.exe' --pattern 'ShieldBot-linux-x64'
+          sha256sum --check SHA256SUMS
+          gh release upload "$tag" ShieldBot-Android.apk SHA256SUMS --clobber
+          gh release delete-asset "$tag" ShieldBot-Android-unsigned.apk --yes
+          gh release edit "$tag" --draft=false --latest
