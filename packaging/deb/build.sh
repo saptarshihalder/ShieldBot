@@ -15,7 +15,7 @@ install -d "$staging/DEBIAN" "$staging/usr/bin" \
     "$staging/lib/systemd/system" "$staging/etc/default" "$staging/usr/share/shieldbot"
 cat > "$staging/DEBIAN/control" <<'CONTROL'
 Package: shieldbot
-Version: 0.4.1
+Version: 0.5.0
 Architecture: all
 Maintainer: Saptarshi Halder <62690091+saptarshihalder@users.noreply.github.com>
 Depends: python3 (>= 3.11), python3-numpy, python3-aiohttp, python3-cryptography (>= 40)
@@ -51,6 +51,8 @@ install -d "$staging/usr/lib/shieldbot/shieldbot/research"
 install -m 644 "$source_root"/shieldbot/research/*.py "$staging/usr/lib/shieldbot/shieldbot/research/"
 install -d "$staging/usr/lib/shieldbot/shieldbot/data"
 install -m 644 "$source_root"/shieldbot/data/*.json "$staging/usr/lib/shieldbot/shieldbot/data/"
+install -d "$staging/usr/lib/shieldbot/shieldbot/dashboard"
+install -m 644 "$source_root"/shieldbot/dashboard/* "$staging/usr/lib/shieldbot/shieldbot/dashboard/"
 install -m 644 "$source_root"/shieldbot/*.py "$staging/usr/lib/shieldbot/shieldbot/"
 install -m 644 "$source_root/README.md" "$source_root/tray-ui/index.html" "$staging/usr/share/doc/shieldbot/"
 dpkg-deb --root-owner-group --build "$staging" "$1"

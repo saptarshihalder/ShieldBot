@@ -44,6 +44,7 @@ jobs:
       - run: python -m pip install ".[realtime,updates]"
       - run: python -W error -m unittest discover -s tests -p test_realtime.py -v
       - run: python -W error -m unittest discover -s tests -p test_definitions.py -v
+      - run: python -W error -m unittest discover -s tests -p test_gui.py -v
       - run: python -m shieldbot --version
       - run: python -m shieldbot witness-demo
 

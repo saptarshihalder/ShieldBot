@@ -8,7 +8,7 @@ python -m pip install --no-index --find-links wheels "shieldbot[realtime,updates
 
 Use `python -m shieldbot definitions update --from-directory definition-feed` to verify a copied signed feed offline. The bundled baseline already works upon installation.
 
-Run `python -m shieldbot scan FILE` for an immediate scan or `python -m shieldbot watch DIRECTORY --no-amsi` for continuous offline inspection. Select a directory you control. The watcher uses native filesystem notifications and the local Magika file-type model. Any signature, review or incomplete inspection holds a file from the optional controlled-release directory.
+Run `python -m shieldbot gui` to open the local dashboard. Run `python -m shieldbot scan FILE` for an immediate scan or `python -m shieldbot watch DIRECTORY --no-amsi` for continuous offline inspection. Select a directory you control. The watcher uses native filesystem notifications and the local Magika file-type model. Any signature, review or incomplete inspection holds a file from the optional controlled-release directory.
 
 Save a single JSON receipt from the scanner or watcher as `receipt.json`. From an ordinary user account run `python -m shieldbot explain receipt.json --bundle .`. ShieldBot verifies the bundled CPU runtime and model, then generates a short advisory note in a separate process. The original finding stays visible. `explain receipt.json` works without model assets. The scanner never needs the language model or network access.
 

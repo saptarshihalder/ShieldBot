@@ -12,6 +12,8 @@ on:
       - "pyproject.toml"
       - "tools/build_offline.py"
       - "shieldbot/explain.py"
+      - "shieldbot/gui.py"
+      - "shieldbot/dashboard/**"
       - ".github/workflows/offline.yml"
 
 permissions:
@@ -50,6 +52,7 @@ jobs:
           "$interpreter" -m pip install --no-index --find-links wheels 'shieldbot[realtime,updates]'
           "$interpreter" -m shieldbot definitions update --from-directory definition-feed
           "$interpreter" -m shieldbot scan README.md
+          "$interpreter" -c "from shieldbot.gui import ASSETS; assert (ASSETS / 'index.html').is_file()"
           echo '{"type":"match"}' > receipt.json
           "$interpreter" -m shieldbot explain receipt.json --bundle . > explanation.json
           "$interpreter" -c "import json; d=json.load(open('explanation.json')); assert d['finding']=='match'; print(d)"
@@ -85,5 +88,5 @@ jobs:
           sha256sum shieldbot-linux-x64.zip shieldbot-win32-x64.zip > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "ShieldBot ${GITHUB_REF_NAME#v}" \
-            --notes "Offline kits for Windows x64 and Ubuntu 24.04 x64. Install CPython 3.12 and follow README.md inside the extracted ZIP. Each kit includes the native scanner, signed definitions, Magika and the local Qwen receipt explainer." \
+            --notes "Offline kits for Windows x64 and Ubuntu 24.04 x64. Install CPython 3.12 and follow README.md inside the extracted ZIP. Run python -m shieldbot gui to open the protection dashboard. Each kit includes the native scanner, signed definitions, Magika and the local Qwen receipt explainer." \
             shieldbot-linux-x64.zip shieldbot-win32-x64.zip SHA256SUMS
