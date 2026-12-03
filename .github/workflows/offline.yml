@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - ".gitattributes"
+      - "definition-feed/**"
+      - "shieldbot/data/**"
+      - "pyproject.toml"
       - "tools/build_offline.py"
       - "shieldbot/explain.py"
       - ".github/workflows/offline.yml"
