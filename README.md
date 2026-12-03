@@ -2,7 +2,19 @@
 
 [![CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml/badge.svg)](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
 
-ShieldBot blocks configured executable signatures on monitored Linux filesystems, alerts on decoy access, and holds suspicious or divergent file changes from supervised workloads. The demo catches a one-value change that produced clean-looking telemetry.
+ShieldBot blocks configured executable signatures on monitored Linux filesystems, alerts on decoy access, and holds suspicious or divergent file changes from supervised workloads.
+
+## Real-time detection demo
+
+This Linux desktop recording shows both files arriving in the watched folder after startup. ShieldBot releases the ordinary `notes.txt` and detects the built-in SHA-256 signature of `eicar-test.txt`, keeping it out of the release folder. Both filenames and hashes were preapproved for release. EICAR is a harmless test file designed to verify antivirus detection. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
+
+![Terminal screen recording showing notes.txt released with zero matches and eicar-test.txt held after a signature match](docs/media/realtime-detection-demo.gif)
+
+[Download the screen recording (MP4)](docs/media/realtime-detection-demo.mp4?raw=true) · [Configure folder watch and controlled release](docs/realtime.md)
+
+## Witnessed release demo
+
+This demo catches a one-value change that produced clean-looking telemetry.
 
 ```bash
 python -m pip install .
