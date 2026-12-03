@@ -1,0 +1,273 @@
+{
+  "schema": "shieldbot-definitions-v1",
+  "version": 2,
+  "rules": [
+    {
+      "id": "selftest.eicar",
+      "sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+      "meaning": "Standard harmless EICAR antivirus test file.",
+      "source": "https://www.eicar.org/download-anti-malware-testfile/"
+    },
+    {
+      "id": "aa23-352a.backdoor",
+      "sha256": "47b7b2dd88959cd7224a5542ae8d5bce928bfc986bf0d0321532a7515c244a1e",
+      "meaning": "Exact file indicator in the Play ransomware advisory (backdoor).",
+      "source": "https://www.cisa.gov/sites/default/files/2025-06/aa23-352a-stopransomware-play-ransomware_2.pdf#page=6"
+    },
+    {
+      "id": "aa23-352a.grixba",
+      "sha256": "75b525b220169f07aecfb3b1991702fbd9a1e170caf0040d1fcb07c3e819f54a",
+      "meaning": "Exact file indicator in the Play ransomware advisory (grixba).",
+      "source": "https://www.cisa.gov/sites/default/files/2025-06/aa23-352a-stopransomware-play-ransomware_2.pdf#page=6"
+    },
+    {
+      "id": "eset.emotet.4915089489c8",
+      "sha256": "4915089489c8f7e4f91a2d17a00c9c17a469b1d509983aae0e21dfe6877ee008",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L1"
+    },
+    {
+      "id": "eset.emotet.5a576c9a8f81",
+      "sha256": "5a576c9a8f81f2592d296558f2359b596759306faf042cf02f26fe2144bb5d77",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L2"
+    },
+    {
+      "id": "eset.emotet.08039481f17d",
+      "sha256": "08039481f17de1a125763d6dadc9a91615fa027ad42a4f42d886b94063a94822",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L3"
+    },
+    {
+      "id": "eset.emotet.c384e1f1e052",
+      "sha256": "c384e1f1e0529a78cf8aca87331d46d7190df2f23b27fabdaec83f2245526eda",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L4"
+    },
+    {
+      "id": "eset.emotet.fe9fa92d8b65",
+      "sha256": "fe9fa92d8b65ea8a7a316ed784151fef8c7117ba4624477d8abc9866191278a0",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L5"
+    },
+    {
+      "id": "eset.emotet.2c180950af33",
+      "sha256": "2c180950af33f3696da081e258b378a57ba19abf5da4dfc92e7976e6f4b278ed",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L6"
+    },
+    {
+      "id": "eset.emotet.8392d6beb642",
+      "sha256": "8392d6beb642489e9bef9476014d6bcc4227cc2a346412cfcd0faac0fa7d05da",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L7"
+    },
+    {
+      "id": "eset.emotet.cd932801427d",
+      "sha256": "cd932801427d31e32d61b519e46ec251028aa55dfebec4ec46a9353acf848961",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L8"
+    },
+    {
+      "id": "eset.emotet.36c57c648db3",
+      "sha256": "36c57c648db330c6d665c1fcded35183ee6a131eb85c4dc1e86e0cae6b6e24ca",
+      "meaning": "Exact sample indicator from ESET's emotet investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/emotet/samples.sha256#L9"
+    },
+    {
+      "id": "eset.kobalos.9ed33b43e679",
+      "sha256": "9ed33b43e679ad98615e1a4e8c46dbeb9b93271625e46f4b4d021099b4b6fb74",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L1"
+    },
+    {
+      "id": "eset.kobalos.d51cb5213693",
+      "sha256": "d51cb52136931af5ebd8628b64d6cd1327a99196b102d246f52d878ffb581983",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L2"
+    },
+    {
+      "id": "eset.kobalos.f8c931767bc0",
+      "sha256": "f8c931767bc0ab951b72ab691163e6d1fc3c50e4ceee5277858d3e77a0c02e92",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L3"
+    },
+    {
+      "id": "eset.kobalos.dd1b3cd0042d",
+      "sha256": "dd1b3cd0042d4c090bc72099f30e4b76d5f2772f9f9f95176f2c59bc2ac30aa8",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L4"
+    },
+    {
+      "id": "eset.kobalos.73576d5a21ec",
+      "sha256": "73576d5a21ec2f164fe37bea86964e18dca1b800a8c7a104223cc35d74e7bd58",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L5"
+    },
+    {
+      "id": "eset.kobalos.75edf6662811",
+      "sha256": "75edf6662811d001da179b96bd06d675aa2439fd88a981cc84f24b4a5b4f8f45",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L6"
+    },
+    {
+      "id": "eset.kobalos.29e2f15a4a62",
+      "sha256": "29e2f15a4a6275f43d86cf613c2934171aa5be187da7fdaa99a006245890de1f",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L7"
+    },
+    {
+      "id": "eset.kobalos.6c36e0341ea1",
+      "sha256": "6c36e0341ea1529665de88b690a19a18ea02d2a2a5bae6d745e01efc194e486a",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L8"
+    },
+    {
+      "id": "eset.kobalos.13cbde1b79ca",
+      "sha256": "13cbde1b79ca195a06697df937580c82c0e1cd90cc91c18ddfe4a7802e8e923a",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L9"
+    },
+    {
+      "id": "eset.kobalos.4d610283c939",
+      "sha256": "4d610283c93904d984a42269aef65c2cab89f4a127d9c229a700e6aaf9d7000e",
+      "meaning": "Exact sample indicator from ESET's kobalos investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/kobalos/samples.sha256#L10"
+    },
+    {
+      "id": "eset.industroyer.37d54e3d5e8b",
+      "sha256": "37d54e3d5e8b838f366b9c202f75fa264611a12444e62ae759c31a0d041aa6e4",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L1"
+    },
+    {
+      "id": "eset.industroyer.018eb62e174e",
+      "sha256": "018eb62e174efdcdb3af011d34b0bf2284ed1a803718fba6edffe5bc0b446b81",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L2"
+    },
+    {
+      "id": "eset.industroyer.893e4cca7fe5",
+      "sha256": "893e4cca7fe58191d2f6722b383b5e8009d3885b5913dcd2e3577e5a763cdb3f",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L3"
+    },
+    {
+      "id": "eset.industroyer.21c1fdd6cfd8",
+      "sha256": "21c1fdd6cfd8ec3ffe3e922f944424b543643dbdab99fa731556f8805b0d5561",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L4"
+    },
+    {
+      "id": "eset.industroyer.3e3ab9674142",
+      "sha256": "3e3ab9674142dec46ce389e9e759b6484e847f5c1e1fc682fc638fc837c13571",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L5"
+    },
+    {
+      "id": "eset.industroyer.ad23c7930dae",
+      "sha256": "ad23c7930dae02de1ea3c6836091b5fb3c62a89bf2bcfb83b4b39ede15904910",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L6"
+    },
+    {
+      "id": "eset.industroyer.7907dd95c1d3",
+      "sha256": "7907dd95c1d36cf3dc842a1bd804f0db511a0f68f4b3d382c23a3c974a383cad",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L7"
+    },
+    {
+      "id": "eset.industroyer.ecaf150e087d",
+      "sha256": "ecaf150e087ddff0ec6463c92f7f6cca23cc4fd30fe34c10b3cb7c2a6d135c77",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L8"
+    },
+    {
+      "id": "eset.industroyer.6d707e647427",
+      "sha256": "6d707e647427f1ff4a7a9420188a8831f433ad8c5325dc8b8cc6fc5e7f1f6f47",
+      "meaning": "Exact sample indicator from ESET's industroyer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/industroyer/samples.sha256#L9"
+    },
+    {
+      "id": "eset.lummastealer.88359aebe487",
+      "sha256": "88359aebe48768a0bf2875e63ea852418d0d05ccef2ec82eb4c60c9dc6bc5f72",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L1"
+    },
+    {
+      "id": "eset.lummastealer.d597c0769951",
+      "sha256": "d597c0769951c8ca406d29f93360012d142a295e19f604a1b4ddfd53965cd6a8",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L2"
+    },
+    {
+      "id": "eset.lummastealer.638c4ab0ce9b",
+      "sha256": "638c4ab0ce9bd905bb562f3256101a8f272a16602d6f8a4a56181fa618848776",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L3"
+    },
+    {
+      "id": "eset.lummastealer.d5b6cd18d84f",
+      "sha256": "d5b6cd18d84f4c8334b84745bc0603d7d7407aa7243ef945f8a3696c9d097f65",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L4"
+    },
+    {
+      "id": "eset.lummastealer.7ebb1d3e1224",
+      "sha256": "7ebb1d3e12248eac927154976f21f9bcfe3f3619a7f7c17e8ee27df17bbc8a7a",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L5"
+    },
+    {
+      "id": "eset.lummastealer.6dfd2f80ca02",
+      "sha256": "6dfd2f80ca02e2e0075ef7094ef84602fc4e55a5861d82bf3325d9a7353e4377",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L6"
+    },
+    {
+      "id": "eset.lummastealer.a4ef70490b78",
+      "sha256": "a4ef70490b7895d0f65f6542edd4a00eaa6af385bb93e20d52a5d08769c5e022",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L7"
+    },
+    {
+      "id": "eset.lummastealer.cbc5b827ea3a",
+      "sha256": "cbc5b827ea3a5a454df5f125479b7b6a8a5cc66a355b54ad8b8fcf055225bd88",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L8"
+    },
+    {
+      "id": "eset.lummastealer.2b4cf28d298f",
+      "sha256": "2b4cf28d298fe5d22bb4226219cfec717b16b8f58389a8a58322f5780ac3393c",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L9"
+    },
+    {
+      "id": "eset.lummastealer.6a0546861b6e",
+      "sha256": "6a0546861b6e644b6072e492833d3074023f8f0b9d83782f14810129de653a81",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L10"
+    },
+    {
+      "id": "eset.lummastealer.493b98fb4255",
+      "sha256": "493b98fb4255165cc9b62e13ce0af1e7efbe5dfef749587b68d7255df98f2812",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L11"
+    },
+    {
+      "id": "eset.lummastealer.dfa2ab0714c9",
+      "sha256": "dfa2ab0714c9f234b63fd1295ce468bd247465701a90b8a9ab9eb3d6d032d258",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L12"
+    },
+    {
+      "id": "eset.lummastealer.1281e67bf66f",
+      "sha256": "1281e67bf66f5af0b21058877d571874761f877e17fe19ea16a750966db92aca",
+      "meaning": "Exact sample indicator from ESET's lummastealer investigation.",
+      "source": "https://github.com/eset/malware-ioc/blob/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281/lummastealer/samples.sha256#L13"
+    }
+  ],
+  "notices": [
+    "Copyright (c) 2014-2018 ESET spol. s r.o.\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\nlist of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\nthis list of conditions and the following disclaimer in the documentation\nand/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n"
+  ]
+}

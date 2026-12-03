@@ -1,4 +1,4 @@
-# ShieldBot 0.3.0
+# ShieldBot 0.4.0
 
 [![CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml/badge.svg)](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
 
@@ -25,7 +25,7 @@ shieldbot witness-demo --divergent
 
 User-space code is Apache-2.0. The eBPF and kernel code is GPL-2.0-only. [User-space license](LICENSE) · [Kernel license](ebpf/COPYING)
 
-To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.3.0_all.deb` and install with `sudo apt install ./shieldbot_0.3.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
+To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.4.0_all.deb` and install with `sudo apt install ./shieldbot_0.4.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
 
 ## Run locally
 
@@ -48,14 +48,21 @@ To keep the demo plans, run `python -m shieldbot.daemon --artifact-db demo.sqlit
 
 Install the realtime extra with `python -m pip install ".[realtime]"` from this checkout. Run `shieldbot watch ~/Downloads` on Linux or `shieldbot watch "$env:USERPROFILE\Downloads"` in PowerShell. ShieldBot scans existing files, then inspects writes and renames as they arrive. It checks nested ZIP members, runs local file-type inference for disguised executables and uses the configured AMSI provider on Windows. An optional release folder admits only reviewed filenames and exact digests that passed inspection. The guide covers startup at sign-in, operating limits and optional trained PE and ELF models. [Real-time folder protection](docs/realtime.md)
 
-## Scan a downloads folder on Linux
+## Scan a file or directory
 
-`shieldbot scan ~/Downloads` uses the local ClamAV daemon when its standard socket is available, then falls back to an installed `clamscan` at startup. Install ClamAV and current definitions for this mode. To select engines explicitly, supply `--clamd-socket PATH` or `--clamav`, an exact SHA-256 denylist, or YARA-X rules. Each run prints the selected engines first.
+`shieldbot scan PATH` uses ShieldBot's bundled definitions on Windows and Linux. No external scanner, network account or API key is required. Version 2 includes 44 exact SHA-256 indicators covering EICAR, CISA’s Play ransomware advisory and ESET’s Emotet, Kobalos, Industroyer and Lumma Stealer investigations. Each native match records the rule, source, definition version and the digest or byte offsets supporting it. A zero-match receipt describes the objects and rules inspected. It is not a guarantee that a file is safe. [CISA advisory](https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-352a)
 
-```bash
-shieldbot scan ~/Downloads --denylist denied.sha256
-shieldbot scan ~/Downloads --clamd-socket /run/clamav/clamd.ctl --yara-rules site.yar
+```sh
+shieldbot scan .
+shieldbot scan . --denylist denied.sha256
+shieldbot definitions status
 ```
+
+Install the updates extra with `python -m pip install ".[updates]"` to use `shieldbot definitions update`. The watcher reloads a newer signed pack, reopens likely matches and ZIP containers, and sweeps the rest of the folder. The Linux execution service also reloads definitions and starts a fresh verdict cache. [Signed definitions](docs/definitions.md)
+
+## Which models run locally?
+
+Magika identifies file types in watched folders. A renamed executable can trigger a review. Optional trained ONNX classifiers score PE and ELF snapshots. The offline kit includes Qwen2.5-0.5B-Instruct for explaining a saved receipt with `shieldbot explain receipt.json --bundle .`. The explanation runs after the verdict. No hosted language model participates in file scanning. [Offline installation and model licenses](docs/offline-install.md)
 
 The scanner reads stable regular-file snapshots, including files without an executable bit. It inspects stored and deflated ZIP members in memory, including one ZIP inside another. A match identifies the outer file, the chain of member names, the matched content's SHA-256 and the engine. Source files stay in place. Symlinks, special files and other filesystems are counted as exclusions. Select another mounted filesystem directly to scan it.
 
@@ -131,7 +138,7 @@ SOREL-20M provides a Windows PE cohort with static features and coarse behaviora
 
 ## Pre-execution scanning and quarantine
 
-`python -m shieldbot preexec ./program --denylist denied.sha256` checks a bounded regular-file snapshot against operator-supplied exact digests. Optional `--yara-rules rules.yar` (install `yara-x`) and `--clamav` (install ClamAV and its signatures) scan the same bytes locally. An unavailable configured scanner keeps the program on hold. A scan without a signature match still requires containment. To launch explicitly, add `--rootfs ROOTFS --scratch SCRATCH` and create an empty regular file at `ROOTFS/run/shieldbot-executable` beforehand. The supervised command launches the scanned snapshot through Bubblewrap. It does not intercept other processes. For execution checks on a mounted Linux filesystem, use the packaged fanotify service. The trusted syscall adapter remains deployment work. [YARA-X Python API](https://virustotal.github.io/yara-x/docs/api/python/) · [ClamAV scanning](https://docs.clamav.net/manual/Usage/Scanning.html) · [Linux fanotify](https://man7.org/linux/man-pages/man7/fanotify.7.html)
+`python -m shieldbot preexec ./program --denylist denied.sha256` checks a bounded regular-file snapshot against operator-supplied exact digests. The native definitions and optional `--yara-rules rules.yar` (install `yara-x`) inspect the same bytes locally. An unavailable configured scanner keeps the program on hold. A scan without a signature match still requires containment. To launch explicitly, add `--rootfs ROOTFS --scratch SCRATCH` and create an empty regular file at `ROOTFS/run/shieldbot-executable` beforehand. The supervised command launches the scanned snapshot through Bubblewrap. It does not intercept other processes. For execution checks on a mounted Linux filesystem, use the packaged fanotify service. The trusted syscall adapter remains deployment work. [YARA-X Python API](https://virustotal.github.io/yara-x/docs/api/python/) · [Linux fanotify](https://man7.org/linux/man-pages/man7/fanotify.7.html)
 
 Use `--vault PRIVATE_DIRECTORY` to seal a blocked snapshot with an operator-supplied 32-byte key from `SHIELDBOT_VAULT_KEY` in hex. `python -m shieldbot restore PRIVATE_DIRECTORY RECORD_ID NEW_DESTINATION` authenticates the record and writes a new non-executable copy. Recovery works on artifacts explicitly sealed by ShieldBot.
 
@@ -147,7 +154,7 @@ Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_
 
 `python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. The `watch` command also uses AMSI for live folder inspections. System-wide Windows execution interception and rollback remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
 
-`packaging/deb/build.sh shieldbot_0.3.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
+`packaging/deb/build.sh shieldbot_0.4.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
 
 ## Benchmark provenance
 

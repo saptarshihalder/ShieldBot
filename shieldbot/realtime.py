@@ -14,9 +14,10 @@ from collections import OrderedDict
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from . import definitions
 from .intake import ContentReview, ExecutableReview, ReleaseFolder, is_link
 from .policy import binary_identity
-from .preexec import EICAR_SHA256, PreExecutionGate, YaraX, read_digests, read_snapshot
+from .preexec import PreExecutionGate, YaraX, read_digests, read_snapshot
 from .scan import ArchiveBudget, FileScan
 from .windows import AmsiScanner, directory_guard, open_snapshot
 
@@ -120,6 +121,7 @@ class Inspector:
         self.release = release
         self.emit = emit
         self.recent = OrderedDict()
+        self.changes = definitions.Changes()
 
     def check(self, path, *, reconcile=False):
         try:
@@ -133,7 +135,8 @@ class Inspector:
             return True
         try:
             digest = binary_identity(content)
-            if not reconcile and self.recent.get(path) == digest:
+            prior = self.recent.get(path)
+            if not reconcile and prior and prior[0] == digest and prior[2] == self.gate.pack.version:
                 return
             reviews = 0
 
@@ -147,15 +150,17 @@ class Inspector:
             scan.inspect(content, str(path), (), ArchiveBudget())
             totals = scan.totals
             result = {"type": "inspected", "path": str(path), "sha256": digest,
-                      "matches": totals.matches, "incomplete": totals.incomplete,
+                      "definition_version": self.gate.pack.version, "matches": totals.matches, "incomplete": totals.incomplete,
                       "reviews": reviews, "archive_members": totals.members}
+            if prior and prior[2] != self.gate.pack.version:
+                result["previous_definition_version"] = prior[2]
             if self.release:
                 result["release"] = "held"
                 if not (totals.matches or totals.incomplete or reviews):
                     result["release"] = self.release.publish(path.name, content)
             self.emit(result)
             if not totals.incomplete:
-                self.recent[path] = digest
+                self.recent[path] = (digest, definitions.file_format(content), self.gate.pack.version)
                 self.recent.move_to_end(path)
                 if len(self.recent) > 2048:
                     self.recent.popitem(last=False)
@@ -200,6 +205,7 @@ def monitor(inspector, interval, stop):
     listener = threading.Thread(target=listen, name="filesystem-watch", daemon=True)
     listener.start()
     sweep = None
+    priority = []
     retries = {}
     delays = (0.3, 1, 4)
 
@@ -216,6 +222,25 @@ def monitor(inspector, interval, stop):
         if not stop.is_set():
             inspector.emit(dict(type="ready", root=str(tree.root), reconcile_seconds=interval))
         while not stop.is_set():
+            try:
+                candidate = inspector.changes.poll(inspector.gate.pack)
+            except (ValueError, OSError) as error:
+                candidate = None
+                inspector.emit(dict(type="definition_load_error", reason=str(error)))
+            if candidate:
+                old = inspector.gate.pack.version
+                inspector.gate.pack = candidate
+                formats = {fmt for fmt, _, _ in candidate.groups}
+                priority = [path for path, (digest, fmt, _) in inspector.recent.items()
+                            if digest in candidate.hashes or fmt == "zip" or fmt in formats]
+                if sweep is not None:
+                    sweep.close()
+                    sweep = None
+                rescan = True
+                inspector.emit(dict(type="definitions_changed", previous_definition_version=old,
+                                    definition_version=candidate.version, priority_files=len(priority)))
+            if priority:
+                inspect(priority.pop(), force=True)
             if overflow.is_set():
                 overflow.clear()
                 rescan = True
@@ -276,6 +301,8 @@ def main():
     parser.add_argument("--log-file", type=Path)
     parser.add_argument("--denylist", type=Path)
     parser.add_argument("--yara-rules", type=Path)
+    parser.add_argument("--no-amsi", action="store_true")
+    parser.add_argument("--no-filetype-model", action="store_true")
     parser.add_argument("--pe-model", type=Path)
     parser.add_argument("--elf-model", type=Path)
     parser.add_argument("--release-manifest", type=Path)
@@ -307,20 +334,20 @@ def main():
                 if logfile.is_relative_to(tree.root) or (release and logfile.is_relative_to(release.directory)):
                     raise ValueError("keep the event log outside intake and release directories")
                 log = EventLog(logfile, maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8")
-            reviews = [ContentReview()]
+            reviews = [] if args.no_filetype_model else [ContentReview()]
             models = {}
             for kind, path in (("pe", args.pe_model), ("elf", args.elf_model)):
                 if path:
                     model = ExecutableReview(path, kind)
                     reviews.append(model)
                     models[kind] = model.digest
-            scanners = [("amsi", AmsiScanner())] if os.name == "nt" else []
+            scanners = [("amsi", AmsiScanner())] if os.name == "nt" and not args.no_amsi else []
             if args.yara_rules:
                 scanners.append(("yara_x", YaraX(args.yara_rules)))
-            denied = read_digests(args.denylist) | {EICAR_SHA256}
+            denied = read_digests(args.denylist)
             gate = PreExecutionGate(denied, scanners)
-            emit(dict(type="configuration", engines=["local_sha256", "magika", *(n for n, _ in scanners)],
-                      executable_models=models, deny_digests=len(denied), release_enabled=bool(release)))
+            emit(dict(type="configuration", engines=["shieldbot_native", "local_sha256", *([] if args.no_filetype_model else ["magika"]), *(n for n, _ in scanners)],
+                      executable_models=models, definition_version=gate.pack.version, deny_digests=len(denied) + len(gate.pack.hashes), release_enabled=bool(release)))
             monitor(Inspector(tree, gate, reviews, release, emit), args.reconcile_seconds, threading.Event())
     except KeyboardInterrupt:
         return

@@ -115,6 +115,6 @@ class FileScanTests(unittest.TestCase):
                                      "--denylist", str(denied)], capture_output=True, text=True)
             records = [json.loads(line) for line in result.stdout.splitlines()]
             self.assertEqual(result.returncode, expected, result.stderr)
-            self.assertEqual(records[0]["engines"], ["local_sha256"])
+            self.assertEqual(records[0]["engines"], ["shieldbot_native", "local_sha256"])
             self.assertEqual(records[-1]["files"], 1)
             self.assertEqual(records[-1]["matches"], expected)

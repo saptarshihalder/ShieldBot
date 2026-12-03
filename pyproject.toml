@@ -12,6 +12,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 
 [project.optional-dependencies]
+updates = ["tuf>=6.0,<6.1", "filelock>=3.16,<4"]
 realtime = ["magika>=1.0.3,<2", "watchfiles>=1.1,<2"]
 
 [project.scripts]
@@ -23,3 +24,6 @@ dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.packages.find]
 include = ["shieldbot*"]
+
+[tool.setuptools.package-data]
+shieldbot = ["data/*.json"]

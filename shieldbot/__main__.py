@@ -5,6 +5,7 @@ import importlib
 import sys
 
 _COMMANDS = {
+    "definitions": "definition_update", "explain": "explain",
     "watch": "realtime", "scan": "scan", "password-check": "password_check",
     "demo": "daemon", "alerts": "alerts", "prevalence": "prevalence", "witness-demo": "witness_demo", "review": "reality_sandbox", "preexec": "preexec",
     "service": "service", "trust-distro": "distro_trust", "static-model": "research.static_model", "recovery-drill": "research.recovery_drill", "restore": "vault", "benchmark": "benchmark", "relay": "relay",
@@ -25,6 +26,9 @@ def main() -> None:
     module = _COMMANDS.get(command)
     if module is None:
         raise SystemExit(f"Unknown ShieldBot command: {command}")
+    if command in {"scan", "preexec", "service"} and any(
+            arg.split("=")[0] in {"--clamav", "--clamd-socket", "--use-default-clamd"} for arg in sys.argv[1:]):
+        raise SystemExit("Remove legacy ClamAV options. ShieldBot loads its native definitions automatically.")
     importlib.import_module(f".{module}", __package__).main()
 
 

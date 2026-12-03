@@ -13,12 +13,13 @@ import stat
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import definitions
 from .intake import ExecutableReview
 from .fanotify import FAN_OPEN, FAN_OPEN_EXEC_PERM, FAN_Q_OVERFLOW, Event, Fanotify
-from .preexec import (EICAR_SHA256, MAX_EXECUTABLE_BYTES, ClamdSocket, PreExecutionGate,
+from .preexec import (MAX_EXECUTABLE_BYTES, PreExecutionGate,
                       ScanReceipt, YaraX, read_digests)
 
 _DEADLINE = 0.2
@@ -93,9 +94,9 @@ class CachedScanner:
         if self.model and receipt.status in {"CONTAINMENT_REQUIRED", "SCAN_UNAVAILABLE"}:
             try:
                 if self.model("", content):
-                    receipt = ScanReceipt(receipt.digest, "MODEL_THRESHOLD", unavailable=receipt.unavailable)
+                    receipt = replace(receipt, status="MODEL_THRESHOLD")
             except RuntimeError:
-                receipt = ScanReceipt(receipt.digest, "SCAN_UNAVAILABLE",
+                receipt = replace(receipt, status="SCAN_UNAVAILABLE",
                                       unavailable=(*receipt.unavailable, "elf_model"))
         if receipt.status != "SCAN_UNAVAILABLE":
             with self.lock:
@@ -251,8 +252,6 @@ def main() -> None:
     parser.add_argument("--use-default-trusted-hashes", action="store_true")
     parser.add_argument("--elf-model", type=Path)
     parser.add_argument("--yara-rules", type=Path)
-    parser.add_argument("--clamd-socket", type=Path)
-    parser.add_argument("--use-default-clamd", action="store_true", help="use the local daemon if its socket exists")
     parser.add_argument("--decoy", action="append", type=Path, default=[])
     args = parser.parse_args()
     group = None
@@ -263,14 +262,8 @@ def main() -> None:
         scanners = []
         if args.yara_rules:
             scanners.append(("yara_x", _ThreadLocalYara(args.yara_rules)))
-        clamd = args.clamd_socket
-        if clamd is None and args.use_default_clamd:
-            candidate = Path("/run/clamav/clamd.ctl")
-            if candidate.is_socket():
-                clamd = candidate
-        if clamd is not None:
-            scanners.append(("clamav", ClamdSocket(clamd)))
-        gate = PreExecutionGate(tuple(read_digests(args.denylist) | {EICAR_SHA256}), scanners)
+        denied = read_digests(args.denylist)
+        gate = PreExecutionGate(denied, scanners)
         model = ExecutableReview(args.elf_model, "elf") if args.elf_model else None
         group = Fanotify()
         for mount in args.mount or ["/"]:
@@ -309,6 +302,23 @@ def main() -> None:
                 trusted = candidate
         monitor = PermissionMonitor(group, CachedScanner(gate, read_digests(trusted), model),
                                     enforce=args.mode == "enforce", emit=emit)
+        changes = definitions.Changes()
+        done = threading.Event()
+
+        def reload_definitions():
+            while not done.wait(1):
+                try:
+                    old = monitor.scanner
+                    pack = changes.poll(old.gate.pack)
+                    if pack:
+                        new_gate = PreExecutionGate(denied, scanners, pack=pack)
+                        monitor.scanner = CachedScanner(new_gate, old.trusted, old.model)
+                        print(json.dumps(dict(event="DEFINITIONS_CHANGED", definition_version=pack.version)),
+                              flush=True)
+                except (OSError, ValueError) as error:
+                    print(json.dumps(dict(event="DEFINITION_LOAD_ERROR", reason=str(error))), flush=True)
+
+        threading.Thread(target=reload_definitions, daemon=True).start()
         print(f"ShieldBot monitoring started in {args.mode} mode", flush=True)
         poller = select.poll()
         poller.register(group.fd, select.POLLIN)
@@ -323,6 +333,7 @@ def main() -> None:
         parser.exit(2, f"shieldbotd: {error}\n")
     finally:
         if monitor is not None:
+            done.set()
             monitor.close()
         elif group is not None:
             group.close()
