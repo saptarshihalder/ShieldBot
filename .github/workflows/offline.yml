@@ -3,6 +3,8 @@ name: Offline kits
 on:
   workflow_dispatch:
   push:
+    branches: ["**"]
+    tags: ["v*"]
     paths:
       - ".gitattributes"
       - "definition-feed/**"
@@ -63,3 +65,25 @@ jobs:
           path: shieldbot-${{ matrix.platform }}-x64.zip
           compression-level: 0
           retention-days: 5
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: kit
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: shieldbot-*-x64
+          merge-multiple: true
+          path: kits
+      - working-directory: kits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum shieldbot-linux-x64.zip shieldbot-win32-x64.zip > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "ShieldBot ${GITHUB_REF_NAME#v}" \
+            --notes "Offline kits for Windows x64 and Ubuntu 24.04 x64. Install CPython 3.12 and follow README.md inside the extracted ZIP. Each kit includes the native scanner, signed definitions, Magika and the local Qwen receipt explainer." \
+            shieldbot-linux-x64.zip shieldbot-win32-x64.zip SHA256SUMS
