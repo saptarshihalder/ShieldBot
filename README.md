@@ -6,11 +6,11 @@ ShieldBot blocks configured executable signatures on monitored Linux filesystems
 
 ## Real-time detection demo
 
-In this recorded Linux run, both files arrive in the watched folder after startup. ShieldBot releases the ordinary `notes.txt` and detects the built-in SHA-256 signature of `eicar-test.txt`, keeping it out of the release folder. Both filenames and hashes were preapproved for release. EICAR is a harmless test file designed to verify antivirus detection. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
+This Linux desktop recording shows both files arriving in the watched folder after startup. ShieldBot releases the ordinary `notes.txt` and detects the built-in SHA-256 signature of `eicar-test.txt`, keeping it out of the release folder. Both filenames and hashes were preapproved for release. EICAR is a harmless test file designed to verify antivirus detection. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
 
-![Live ShieldBot run showing notes.txt released with zero matches and eicar-test.txt held after a signature match](docs/media/realtime-detection-demo.gif)
+![Terminal screen recording showing notes.txt released with zero matches and eicar-test.txt held after a signature match](docs/media/realtime-detection-demo.gif)
 
-[Download the MP4](docs/media/realtime-detection-demo.mp4?raw=true) · [Configure folder watch and controlled release](docs/realtime.md)
+[Download the screen recording (MP4)](docs/media/realtime-detection-demo.mp4?raw=true) · [Configure folder watch and controlled release](docs/realtime.md)
 
 ## Witnessed release demo
 
