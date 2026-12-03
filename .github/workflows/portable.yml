@@ -53,7 +53,15 @@ jobs:
           curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.11.1-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           printf '%s  %s\n' f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6 "$RUNNER_TEMP/gradle.zip" | sha256sum -c
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fLsS --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+          printf '%s  %s\n' 5fdcc763663eefb86a5b8879697aa6088b041e70 "$RUNNER_TEMP/android-tools.zip" | sha1sum -c
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < <(yes) >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           "$RUNNER_TEMP/gradle-8.11.1/bin/gradle" --project-dir android --no-daemon assembleRelease
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk ShieldBot-Android-unsigned.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ShieldBot-Android-unsigned.apk

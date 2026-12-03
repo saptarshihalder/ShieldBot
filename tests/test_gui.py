@@ -23,7 +23,8 @@ class DashboardTests(unittest.TestCase):
                 dict(id="test.fixture", sha256=hashlib.sha256(fixture).hexdigest(),
                      meaning="Inert fixture", source="test"),
             ])).encode())
-            with patch("shieldbot.gui.definitions.current", return_value=pack):
+            with (patch("shieldbot.gui.definitions.current", return_value=pack),
+                  patch("shieldbot.gui.local_volumes", return_value=[root])):
                 with DashboardServer(Dashboard(root)) as server:
                     thread = threading.Thread(target=server.serve_forever, daemon=True)
                     thread.start()
@@ -51,6 +52,11 @@ class DashboardTests(unittest.TestCase):
         post = {**header, "Content-Type": "application/json"}
         self.assertEqual(request("POST", "/api/scan", {**post, "Origin": "https://example.invalid"}, body)[0], 403)
         self.assertEqual(request("POST", "/api/scan", {**post, "Origin": server.origin}, body)[0], 202)
+        self.assert_complete_scan(request, header, 2, 1)
+        self.assertEqual(request("POST", "/api/full", {**post, "Origin": server.origin}, "{}")[0], 202)
+        self.assert_complete_scan(request, header, 4, 2)
+
+    def assert_complete_scan(self, request, header, files, matches):
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             status, payload = request("GET", "/api/state", header)
@@ -61,7 +67,7 @@ class DashboardTests(unittest.TestCase):
             time.sleep(.02)
         else:
             self.fail("scan did not finish")
-        self.assertEqual(state["counts"]["files"], 2)
-        self.assertEqual(state["counts"]["matches"], 1)
-        match, = [event for event in state["events"] if event["type"] == "match"]
-        self.assertEqual(match["signatures"], ["test.fixture"])
+        self.assertEqual(state["counts"]["files"], files)
+        self.assertEqual(state["counts"]["matches"], matches)
+        signatures = [event["signatures"] for event in state["events"] if event["type"] == "match"]
+        self.assertEqual(signatures, [["test.fixture"]] * matches)
