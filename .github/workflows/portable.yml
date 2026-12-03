@@ -1,0 +1,92 @@
+name: Portable apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    tags: ["portable-v*"]
+    paths:
+      - "shieldbot/**"
+      - "packaging/portable/**"
+      - "android/**"
+      - ".github/workflows/portable.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            file: ShieldBot.exe
+          - os: ubuntu-24.04
+            file: ShieldBot-linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b
+        with:
+          python-version: "3.12"
+      - run: python -m pip install . "pyinstaller==6.16.0" "watchfiles>=1.1,<2"
+      - shell: bash
+        run: |
+          python -m PyInstaller --noconfirm --onefile --name ShieldBot --paths . \
+            --add-data 'shieldbot/dashboard:shieldbot/dashboard' \
+            --add-data 'shieldbot/data:shieldbot/data' packaging/portable/dashboard.py
+          if [[ "$RUNNER_OS" == Linux ]]; then mv dist/ShieldBot dist/ShieldBot-linux-x64; fi
+          "./dist/${{ matrix.file }}" --help
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.file }}
+          path: dist/${{ matrix.file }}
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build Android APK
+        run: |
+          curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.11.1-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          printf '%s  %s\n' f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6 "$RUNNER_TEMP/gradle.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fLsS --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+          printf '%s  %s\n' 5fdcc763663eefb86a5b8879697aa6088b041e70 "$RUNNER_TEMP/android-tools.zip" | sha1sum -c
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < <(yes) >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+          "$RUNNER_TEMP/gradle-8.11.1/bin/gradle" --project-dir android --no-daemon assembleRelease
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk ShieldBot-Android-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ShieldBot-Android-unsigned.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ShieldBot-Android-unsigned.apk
+          path: ShieldBot-Android-unsigned.apk
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/portable-v')
+    needs: [desktop, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: ShieldBot*
+          merge-multiple: true
+          path: apps
+      - working-directory: apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "ShieldBot ${GITHUB_REF_NAME#portable-v} desktop and Android apps" \
+            --notes "Download the standalone Windows EXE, Ubuntu 24.04 x64 launcher, or sideloadable Android APK. See the repository's installation guide for full scan coverage." \
+            ShieldBot.exe ShieldBot-linux-x64 ShieldBot-Android-unsigned.apk

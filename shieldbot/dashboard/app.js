@@ -17,6 +17,7 @@ const eventTitles = {
   ready: "Folder watch started",
   sweep_complete: "Folder sweep completed",
   stopped: "Folder watch stopped",
+  cancelled: "Scan cancelled",
   definitions_changed: "Definitions reloaded",
   coverage_gap: "Watch coverage gap",
   definition_load_error: "Definition reload failed",
@@ -132,11 +133,17 @@ function route() {
 
 function renderState() {
   const { jobs, counts } = state;
-  const scanning = Boolean(jobs.scan);
+  const scan = jobs.scan;
+  const scanning = Boolean(scan);
   const watch = jobs.watch;
   const status = watch?.status || "inactive";
   text("scan-button-label", scanning ? "Scanning…" : "Run a scan");
   document.querySelector('[data-action="scan"]').disabled = scanning;
+  document.querySelector('[data-action="full"]').disabled = scanning;
+  byId("scan-progress").hidden = !scanning;
+  byId("cancel-scan").disabled = scan?.status === "stopping";
+  text("scan-progress-title", scan?.status === "stopping" ? "Cancelling scan…" : scan?.full ? "Full scan in progress" : "Scan in progress");
+  text("scan-progress-path", scan?.path || "");
   const watchButton = document.querySelector('[data-action="watch"]');
   watchButton.disabled = status === "stopping" || watchRequest;
   text("watch-button-label", status === "stopping" ? "Stopping…" : watch ? "Stop watching" : "Watch a folder");
@@ -190,14 +197,26 @@ document.querySelectorAll("[data-action]").forEach((button) => {
       return;
     }
     const scan = action === "scan";
-    text("path-title", scan ? "Run a scan" : "Watch a folder");
-    text("path-help", scan ? "Enter the full path to a file or folder to inspect." : "Enter the full path to the folder you want to monitor.");
-    text("path-submit", scan ? "Start scan" : "Start watch");
+    const full = action === "full";
+    byId("target").required = !full;
+    byId("target").hidden = full;
+    document.querySelector('label[for="target"]').hidden = full;
+    text("path-title", full ? "Full scan" : scan ? "Run a scan" : "Watch a folder");
+    text("path-help", full ? "Scan files on readable local drives. Protected locations and inspection limits appear in activity." : scan ? "Enter the full path to a file or folder to inspect." : "Enter the full path to the folder you want to monitor.");
+    text("path-submit", scan || full ? "Start scan" : "Start watch");
     byId("target").value = state?.default_path || "";
     byId("path-error").hidden = true;
     pathDialog.showModal();
-    byId("target").select();
+    if (!full) byId("target").select();
   });
+});
+
+byId("cancel-scan").addEventListener("click", async () => {
+  try {
+    await request("cancel", {});
+  } catch {
+    await refresh();
+  }
 });
 
 byId("path-form").addEventListener("submit", async (event) => {

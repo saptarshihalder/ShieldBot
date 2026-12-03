@@ -18,6 +18,7 @@ from . import __version__, definitions
 from .preexec import PreExecutionGate
 from .realtime import Inspector, WatchedTree, monitor
 from .scan import FileScan
+from .volumes import local_volumes
 
 ASSETS = Path(__file__).with_name("dashboard")
 ROUTES = {"/": "index.html", "/app.css": "app.css", "/app.js": "app.js",
@@ -38,6 +39,7 @@ class Dashboard:
         self.events = deque(maxlen=200)
         self.sequence = 0
         self.stop = threading.Event()
+        self.cancel = threading.Event()
 
     def state(self):
         with self.lock:
@@ -62,18 +64,20 @@ class Dashboard:
             self.sequence += 1
             self.events.appendleft({**record, "id": self.sequence, "job": job, "time": time.time()})
 
-    def start(self, job, value):
-        if not isinstance(value, str) or not value or len(value) > 4096 or "\0" in value:
+    def start(self, job, value, *, full=False):
+        if not full and (not isinstance(value, str) or not value or len(value) > 4096 or "\0" in value):
             raise ValueError("Enter a file or folder path.")
-        path = Path(os.path.abspath(Path(value).expanduser()))
+        path = None if full else Path(os.path.abspath(Path(value).expanduser()))
         with self.lock:
             if job in self.jobs:
                 raise ValueError("This task is already running.")
             if job == "watch" and not self.watch_available:
                 raise ValueError("Install ShieldBot with the realtime extra to watch folders.")
-            self.jobs[job] = dict(path=str(path), status="starting" if job == "watch" else "running")
+            self.jobs[job] = dict(path=str(path) if path else "Local drives", full=full, status="starting" if job == "watch" else "running")
             if job == "watch":
                 self.stop.clear()
+            else:
+                self.cancel.clear()
         threading.Thread(target=self.run, args=(job, path), daemon=True).start()
 
     def run(self, job, path):
@@ -87,9 +91,20 @@ class Dashboard:
                     self.pack = pack
             gate = PreExecutionGate(pack=pack)
             if job == "scan":
-                report(dict(type="started", path=str(path)))
-                scanner = FileScan(gate, report)
-                scanner.run(path)
+                targets = [path] if path is not None else local_volumes()
+                if not targets:
+                    raise ValueError("No local drives were found.")
+                report(dict(type="started", path=str(path) if path else "Local drives"))
+                for target in targets:
+                    if self.cancel.is_set():
+                        break
+                    with self.lock:
+                        self.jobs[job] = {**self.jobs[job], "path": str(target)}
+                    scanner = FileScan(gate, report, cancelled=self.cancel.is_set,
+                                       entry_limit=100_000 if path else None)
+                    scanner.run(target)
+                if self.cancel.is_set():
+                    report(dict(type="cancelled"))
             else:
                 from .intake import is_link
 
@@ -112,6 +127,13 @@ class Dashboard:
         finally:
             with self.lock:
                 del self.jobs[job]
+
+    def cancel_scan(self):
+        with self.lock:
+            if "scan" not in self.jobs:
+                raise ValueError("There is no active scan.")
+            self.jobs["scan"] = {**self.jobs["scan"], "status": "stopping"}
+            self.cancel.set()
 
     def stop_watch(self):
         with self.lock:
@@ -187,6 +209,10 @@ class Handler(BaseHTTPRequestHandler):
             dashboard = self.server.dashboard
             if self.path == "/api/stop":
                 dashboard.stop_watch()
+            elif self.path == "/api/cancel":
+                dashboard.cancel_scan()
+            elif self.path == "/api/full":
+                dashboard.start("scan", None, full=True)
             elif self.path in {"/api/scan", "/api/watch"}:
                 dashboard.start(self.path.split("/")[-1], data.get("path"))
             else:

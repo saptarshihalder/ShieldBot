@@ -58,9 +58,15 @@ class EntryLimit(Exception):
     pass
 
 
+class ScanCancelled(Exception):
+    pass
+
+
 class FileScan:
-    def __init__(self, gate, emit, reviews=()):
+    def __init__(self, gate, emit, reviews=(), *, cancelled=None, entry_limit=_MAX_ENTRIES):
         self.reviews = reviews
+        self.cancelled = cancelled
+        self.entry_limit = entry_limit
         self.gate = gate
         self.emit = emit
         self.totals = Totals()
@@ -145,7 +151,9 @@ class FileScan:
         self.inspect(content, path, child, budget)
 
     def visit(self, name, parent_fd, path, ancestors):
-        if self.entries >= _MAX_ENTRIES:
+        if self.cancelled and self.cancelled():
+            raise ScanCancelled
+        if self.entry_limit is not None and self.entries >= self.entry_limit:
             raise EntryLimit
         self.entries += 1
         try:
@@ -203,7 +211,9 @@ class FileScan:
                 with WatchedTree(target if folder else target.parent) as tree:
                     paths = tree.paths(report_gap) if folder else (tree.root / target.name,)
                     for count, file in enumerate(paths, 1):
-                        if count > _MAX_ENTRIES:
+                        if self.cancelled and self.cancelled():
+                            raise ScanCancelled
+                        if self.entry_limit is not None and count > self.entry_limit:
                             self.issue(path, (), "filesystem entry limit")
                             break
                         try:
@@ -212,13 +222,17 @@ class FileScan:
                             self.issue(str(file), (), str(error))
             except (OSError, ValueError) as error:
                 self.issue(path, (), str(error))
-            self.emit(dict(type="summary", **asdict(self.totals)))
+            except ScanCancelled:
+                self.issue(path, (), "scan cancelled")
+            self.emit(dict(type="summary", path=path, **asdict(self.totals)))
             return self.totals
         try:
             self.visit(path, None, path, frozenset())
         except EntryLimit:
             self.issue(path, (), "filesystem entry limit")
-        self.emit(dict(type="summary", **asdict(self.totals)))
+        except ScanCancelled:
+            self.issue(path, (), "scan cancelled")
+        self.emit(dict(type="summary", path=path, **asdict(self.totals)))
         return self.totals
 
 

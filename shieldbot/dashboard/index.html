@@ -34,6 +34,7 @@
           <p>Scan files for known threats and monitor a folder for changes. Your files stay on this device.</p>
           <div class="actions">
             <button type="button" class="button primary" data-action="scan"><span class="scan-icon" aria-hidden="true"></span><span id="scan-button-label">Run a scan</span></button>
+            <button type="button" class="button" data-action="full">Full scan</button>
             <button type="button" class="button" data-action="watch"><span class="watch-icon" aria-hidden="true"></span><span id="watch-button-label">Watch a folder</span></button>
           </div>
         </div>
@@ -44,6 +45,11 @@
           <span class="scope-label">SHIELDBOT NATIVE</span>
           <span class="scope-status" id="scope-status"><i></i> ENGINE READY</span>
         </div>
+      </section>
+
+      <section id="scan-progress" class="panel monitor" hidden aria-label="Scan progress">
+        <div class="monitor-info"><h2 id="scan-progress-title">Scan in progress</h2><p id="scan-progress-path"></p></div>
+        <button class="button compact" id="cancel-scan" type="button">Cancel scan</button>
       </section>
 
       <section class="monitor panel" aria-labelledby="watch-title">
