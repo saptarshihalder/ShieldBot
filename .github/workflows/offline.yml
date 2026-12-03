@@ -1,0 +1,89 @@
+name: Offline kits
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths:
+      - ".gitattributes"
+      - "definition-feed/**"
+      - "shieldbot/data/**"
+      - "pyproject.toml"
+      - "tools/build_offline.py"
+      - "shieldbot/explain.py"
+      - ".github/workflows/offline.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+          - os: windows-2025
+            platform: win32
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[updates]"
+      - run: python -m tools.build_offline ${{ matrix.platform }} shieldbot-${{ matrix.platform }}-x64.zip
+      - shell: bash
+        run: |
+          python -m zipfile -e shieldbot-${{ matrix.platform }}-x64.zip kit
+          cd kit
+          python -m venv verify
+          if [[ -f verify/Scripts/python.exe ]]; then
+            interpreter=verify/Scripts/python.exe
+          else
+            interpreter=verify/bin/python
+            chmod +x runtime/llama-completion
+          fi
+          "$interpreter" -m pip install --no-index --find-links wheels 'shieldbot[realtime,updates]'
+          "$interpreter" -m shieldbot definitions update --from-directory definition-feed
+          "$interpreter" -m shieldbot scan README.md
+          echo '{"type":"match"}' > receipt.json
+          "$interpreter" -m shieldbot explain receipt.json --bundle . > explanation.json
+          "$interpreter" -c "import json; d=json.load(open('explanation.json')); assert d['finding']=='match'; print(d)"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            "$interpreter" -c "import json; assert json.load(open('explanation.json'))['model_note']"
+          else
+            ./runtime/llama-completion.exe -m model.gguf --offline --no-conversation --no-warmup -ngl 0 -t 2 -n 8 -p 'A file scan' > output.txt
+            test -s output.txt
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shieldbot-${{ matrix.platform }}-x64
+          path: shieldbot-${{ matrix.platform }}-x64.zip
+          compression-level: 0
+          retention-days: 5
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: kit
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: shieldbot-*-x64
+          merge-multiple: true
+          path: kits
+      - working-directory: kits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum shieldbot-linux-x64.zip shieldbot-win32-x64.zip > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "ShieldBot ${GITHUB_REF_NAME#v}" \
+            --notes "Offline kits for Windows x64 and Ubuntu 24.04 x64. Install CPython 3.12 and follow README.md inside the extracted ZIP. Each kit includes the native scanner, signed definitions, Magika and the local Qwen receipt explainer." \
+            shieldbot-linux-x64.zip shieldbot-win32-x64.zip SHA256SUMS

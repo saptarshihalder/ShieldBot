@@ -177,7 +177,11 @@ class RealtimeTests(unittest.TestCase):
         stop = threading.Event()
         failures = []
         gate = PreExecutionGate((binary_identity(self.payload),))
+        from shieldbot.definitions import Changes, DATA
+        from shieldbot.definition_update import activate
+
         inspector = Inspector(self.tree, gate, (), None, messages.put)
+        inspector.changes = Changes(self.base)
 
         def run():
             try:
@@ -205,6 +209,18 @@ class RealtimeTests(unittest.TestCase):
             final = self.root / "renamed.data"
             staged.replace(final)
             wait_for("match", final)
+            replacement = b"second inert fixture"
+            final.write_bytes(replacement)
+            wait_for("inspected", final)
+            pack = json.loads((DATA / "baseline.json").read_bytes())
+            pack["version"] += 1
+            pack["rules"].append(dict(id="live.fixture", meaning="Fixture", source="test",
+                                      sha256=binary_identity(replacement)))
+            activate(self.base, json.dumps(pack).encode())
+            wait_for("definitions_changed")
+            self.assertEqual(wait_for("match", final)["signatures"], ("live.fixture",))
+            result = wait_for("inspected", final)
+            self.assertEqual(result["previous_definition_version"], pack["version"] - 1)
         finally:
             stop.set()
             thread.join(timeout=10)

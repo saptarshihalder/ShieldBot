@@ -5,13 +5,13 @@
 Use Ubuntu 24.04 or another systemd-based distribution with Linux fanotify execution permission support. Start in a disposable VM when validating the package.
 
 ```bash
-packaging/deb/build.sh shieldbot_0.3.0_all.deb
-sudo apt install ./shieldbot_0.3.0_all.deb
+packaging/deb/build.sh shieldbot_0.4.0_all.deb
+sudo apt install ./shieldbot_0.4.0_all.deb
 sudo systemctl status shieldbot
 sudo journalctl -u shieldbot -b
 ```
 
-The package creates a root-owned vault key and three inert decoys beneath `/var/lib/shieldbot`. A normal APT install recommends ClamAV and freshclam. ShieldBot uses the local ClamAV socket if it exists at startup. Restart the service after ClamAV first becomes ready. The exact EICAR test digest is built in. The package also includes a YARA rule. For a deployment with YARA-X available, pass `--yara-rules /usr/share/shieldbot/default.yar` using an operator-maintained systemd drop-in.
+The package creates a root-owned vault key and three inert decoys beneath `/var/lib/shieldbot`. ShieldBot loads its bundled native definitions at startup and applies newer signed packs from the root service’s state directory. The package also includes a YARA rule. For a deployment with YARA-X available, pass `--yara-rules /usr/share/shieldbot/default.yar` using an operator-maintained systemd drop-in.
 
 The root service marks the filesystem containing `/`. Additional filesystems require additional `--mount` options. Fanotify grants or denies an execution permission event. The scanner budgets 200 ms from userspace receipt, then allows execution if scanning cannot complete. If a scan is already running at the deadline and subsequently returns a signature match, the journal records a separate `LATE_SIGNATURE_MATCH` alert for the scanned snapshot. The original execution permission was granted. Host scheduling, kernel queueing, and filesystem latency can add delay. A short-lived cache uses device, inode, change time, modification time, and size. A cache hit never establishes package provenance. Operators can configure preverified SHA-256 digests with `--trusted-hashes`. A local deny digest takes precedence. The permission gate does not mediate interpreter reads as execution, move a task into a cgroup, or approve it for future probation. [Linux fanotify](https://man7.org/linux/man-pages/man7/fanotify.7.html)
 
@@ -21,7 +21,7 @@ The optional vault CLI accepts `SHIELDBOT_VAULT_KEY` or an operator-owned privat
 
 ## Ubuntu VM smoke test
 
-On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.3.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, checks for a signature-block receipt and an enrolled-decoy alert, then switches the disposable VM into shadow mode to check the allow and would-block paths. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
+On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.4.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, checks for a signature-block receipt and an enrolled-decoy alert, then switches the disposable VM into shadow mode to check the allow and would-block paths. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
 
 ## Measurement and operations
 

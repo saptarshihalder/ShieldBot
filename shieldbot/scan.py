@@ -12,7 +12,7 @@ import zlib
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .preexec import (EICAR_SHA256, MAX_EXECUTABLE_BYTES, ClamAV, ClamdSocket,
+from .preexec import (MAX_EXECUTABLE_BYTES,
                       PreExecutionGate, YaraX, read_digests, read_snapshot)
 
 _MAX_MEMBERS = 1024
@@ -69,7 +69,8 @@ class FileScan:
 
     def issue(self, path, members, reason):
         self.totals.incomplete += 1
-        self.emit(dict(type="incomplete", path=path, members=members, reason=reason))
+        self.emit(dict(type="incomplete", path=path, members=members, reason=reason,
+                       definition_version=self.gate.pack.version))
 
     def inspect(self, data, path, members, budget):
         if members:
@@ -80,7 +81,8 @@ class FileScan:
         if receipt.signatures:
             self.totals.matches += 1
             self.emit(dict(type="match", path=path, members=members, sha256=receipt.digest,
-                           signatures=receipt.signatures))
+                           signatures=receipt.signatures, definition_version=receipt.definition_version,
+                           evidence=receipt.evidence))
         if receipt.unavailable:
             self.issue(path, members, "unavailable scanners: " + ", ".join(receipt.unavailable))
 
@@ -93,7 +95,7 @@ class FileScan:
             else:
                 if finding:
                     self.emit(dict(type="review", path=path, members=members, sha256=receipt.digest,
-                                   **finding))
+                                   definition_version=receipt.definition_version, **finding))
         source = ZipBuffer(data)
         try:
             if not zipfile.is_zipfile(source):
@@ -186,6 +188,32 @@ class FileScan:
 
     def run(self, target):
         path = os.fspath(target)
+        if os.name == "nt":
+            from .realtime import WatchedTree
+            from .intake import is_link
+
+            def report_gap(record):
+                self.issue(record["path"], (), record["reason"])
+
+            try:
+                info = target.lstat()
+                if is_link(info):
+                    raise ValueError("target is a reparse point")
+                folder = stat.S_ISDIR(info.st_mode)
+                with WatchedTree(target if folder else target.parent) as tree:
+                    paths = tree.paths(report_gap) if folder else (tree.root / target.name,)
+                    for count, file in enumerate(paths, 1):
+                        if count > _MAX_ENTRIES:
+                            self.issue(path, (), "filesystem entry limit")
+                            break
+                        try:
+                            self.inspect(tree.snapshot(file), str(file), (), ArchiveBudget())
+                        except (OSError, ValueError) as error:
+                            self.issue(str(file), (), str(error))
+            except (OSError, ValueError) as error:
+                self.issue(path, (), str(error))
+            self.emit(dict(type="summary", **asdict(self.totals)))
+            return self.totals
         try:
             self.visit(path, None, path, frozenset())
         except EntryLimit:
@@ -195,40 +223,25 @@ class FileScan:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Scan a Linux file or directory and emit JSON Lines.")
+    parser = argparse.ArgumentParser(description="Scan a file or directory and emit JSON Lines.")
     parser.add_argument("path", type=Path)
     parser.add_argument("--denylist", type=Path)
     parser.add_argument("--yara-rules", type=Path)
-    engines = parser.add_mutually_exclusive_group()
-    engines.add_argument("--clamd-socket", type=Path)
-    engines.add_argument("--clamav", action="store_true")
     args = parser.parse_args()
-    if not sys.platform.startswith("linux"):
-        parser.error("file tree scanning requires Linux with procfs")
+    if sys.platform not in {"linux", "win32"}:
+        parser.error("file scanning requires Windows or Linux")
     try:
         denied = read_digests(args.denylist)
         scanners = []
         if args.yara_rules:
             scanners.append(("yara_x", YaraX(args.yara_rules)))
-        if args.clamd_socket:
-            scanners.append(("clamav", ClamdSocket(args.clamd_socket, timeout=10)))
-        elif args.clamav:
-            scanners.append(("clamav", ClamAV()))
-        elif not denied and not scanners:
-            socket_path = Path("/run/clamav/clamd.ctl")
-            if socket_path.is_socket():
-                scanners.append(("clamav", ClamdSocket(socket_path, timeout=10)))
-            elif os.access("/usr/bin/clamscan", os.X_OK):
-                scanners.append(("clamav", ClamAV()))
-            else:
-                parser.error("install ClamAV with definitions, or supply --denylist or --yara-rules")
-        gate = PreExecutionGate(denied | {EICAR_SHA256}, scanners)
+        gate = PreExecutionGate(denied, scanners)
     except (ImportError, ValueError, OSError, RuntimeError) as error:
         parser.exit(2, f"scan configuration failed: {error}\n")
 
     def emit(record):
         print(json.dumps(record), flush=True)
 
-    emit(dict(type="configuration", engines=["local_sha256", *(name for name, _ in scanners)],
-              deny_digests=len(denied | {EICAR_SHA256})))
+    emit(dict(type="configuration", engines=["shieldbot_native", "local_sha256", *(name for name, _ in scanners)],
+              deny_digests=len(denied) + len(gate.pack.hashes), definition_version=gate.pack.version))
     raise SystemExit(FileScan(gate, emit).run(args.path).exit_code)

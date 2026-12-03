@@ -13,12 +13,13 @@ import stat
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import definitions
 from .intake import ExecutableReview
 from .fanotify import FAN_OPEN, FAN_OPEN_EXEC_PERM, FAN_Q_OVERFLOW, Event, Fanotify
-from .preexec import (EICAR_SHA256, MAX_EXECUTABLE_BYTES, ClamdSocket, PreExecutionGate,
+from .preexec import (MAX_EXECUTABLE_BYTES, PreExecutionGate,
                       ScanReceipt, YaraX, read_digests)
 
 _DEADLINE = 0.2
@@ -93,9 +94,9 @@ class CachedScanner:
         if self.model and receipt.status in {"CONTAINMENT_REQUIRED", "SCAN_UNAVAILABLE"}:
             try:
                 if self.model("", content):
-                    receipt = ScanReceipt(receipt.digest, "MODEL_THRESHOLD", unavailable=receipt.unavailable)
+                    receipt = replace(receipt, status="MODEL_THRESHOLD")
             except RuntimeError:
-                receipt = ScanReceipt(receipt.digest, "SCAN_UNAVAILABLE",
+                receipt = replace(receipt, status="SCAN_UNAVAILABLE",
                                       unavailable=(*receipt.unavailable, "elf_model"))
         if receipt.status != "SCAN_UNAVAILABLE":
             with self.lock:
@@ -119,11 +120,12 @@ class Pending:
 
 class PermissionMonitor:
     def __init__(self, group: Fanotify, scanner: CachedScanner, *, enforce: bool,
-                 emit, clock=time.monotonic) -> None:
+                 emit, emit_receipt=None, clock=time.monotonic) -> None:
         self.group = group
         self.scanner = scanner
         self.enforce = enforce
         self.emit = emit
+        self.emit_receipt = emit_receipt
         self.clock = clock
         self.pending: list[Pending] = []
         self.running: set[concurrent.futures.Future] = set()
@@ -186,9 +188,9 @@ class PermissionMonitor:
                 if self.clock() >= task.deadline:
                     self.expire(task)
                 elif receipt.status in _BLOCK_REASONS:
-                    self.finish(task.event, _BLOCK_REASONS[receipt.status])
+                    self.finish(task.event, _BLOCK_REASONS[receipt.status], receipt)
                 elif receipt.status == "SCAN_UNAVAILABLE":
-                    self.finish(task.event, "SCAN_UNAVAILABLE")
+                    self.finish(task.event, "SCAN_UNAVAILABLE", receipt)
                 else:
                     self.finish(task.event)
 
@@ -201,14 +203,20 @@ class PermissionMonitor:
             except (OSError, ValueError, RuntimeError):
                 continue
             if receipt.status in _BLOCK_REASONS:
-                self.emit("LATE_" + _BLOCK_REASONS[receipt.status], "ALERT")
+                self.report("LATE_" + _BLOCK_REASONS[receipt.status], "ALERT", receipt)
 
     def expire(self, task: Pending) -> None:
         self.finish(task.event, "DEADLINE")
         if not task.future.cancel():
             self.expired.add(task.future)
 
-    def finish(self, event: Event, code: str | None = None) -> None:
+    def report(self, code, decision, receipt):
+        if receipt is not None and self.emit_receipt is not None:
+            self.emit_receipt(code, decision, receipt)
+        else:
+            self.emit(code, decision)
+
+    def finish(self, event: Event, code: str | None = None, receipt: ScanReceipt | None = None) -> None:
         actionable = code in _BLOCK_REASONS.values()
         deny = actionable and self.enforce
         try:
@@ -236,10 +244,12 @@ class PermissionMonitor:
 
 def _emit_to_journal(messages: queue.Queue) -> None:
     while True:
-        code, decision, mode = messages.get()
+        code, decision, mode, receipt = messages.get()
+        details = (dict(definition_version=receipt.definition_version, sha256=receipt.digest,
+                        signatures=receipt.signatures, evidence=receipt.evidence) if receipt else {})
         print(json.dumps({"schema": "shieldbot-service-v1", "timestamp": time.time(),
                           "event": code, "decision": decision, "mode": mode,
-                          "summary": _EXPLANATIONS[code]}), flush=True)
+                          "summary": _EXPLANATIONS[code], **details}), flush=True)
 
 
 def main() -> None:
@@ -251,26 +261,19 @@ def main() -> None:
     parser.add_argument("--use-default-trusted-hashes", action="store_true")
     parser.add_argument("--elf-model", type=Path)
     parser.add_argument("--yara-rules", type=Path)
-    parser.add_argument("--clamd-socket", type=Path)
-    parser.add_argument("--use-default-clamd", action="store_true", help="use the local daemon if its socket exists")
     parser.add_argument("--decoy", action="append", type=Path, default=[])
     args = parser.parse_args()
     group = None
     monitor = None
+    done = threading.Event()
     try:
         if os.geteuid() != 0:
             raise PermissionError("shieldbotd requires root and CAP_SYS_ADMIN for permission events")
         scanners = []
         if args.yara_rules:
             scanners.append(("yara_x", _ThreadLocalYara(args.yara_rules)))
-        clamd = args.clamd_socket
-        if clamd is None and args.use_default_clamd:
-            candidate = Path("/run/clamav/clamd.ctl")
-            if candidate.is_socket():
-                clamd = candidate
-        if clamd is not None:
-            scanners.append(("clamav", ClamdSocket(clamd)))
-        gate = PreExecutionGate(tuple(read_digests(args.denylist) | {EICAR_SHA256}), scanners)
+        denied = read_digests(args.denylist)
+        gate = PreExecutionGate(denied, scanners)
         model = ExecutableReview(args.elf_model, "elf") if args.elf_model else None
         group = Fanotify()
         for mount in args.mount or ["/"]:
@@ -291,9 +294,9 @@ def main() -> None:
             nonlocal stopped
             stopped = True
 
-        def emit(code, decision):
+        def emit(code, decision, receipt=None):
             try:
-                messages.put_nowait((code, decision, args.mode))
+                messages.put_nowait((code, decision, args.mode, receipt))
             except queue.Full:
                 pass
 
@@ -308,7 +311,23 @@ def main() -> None:
                     raise PermissionError("packaged trust file must be root-owned and read-only to other users")
                 trusted = candidate
         monitor = PermissionMonitor(group, CachedScanner(gate, read_digests(trusted), model),
-                                    enforce=args.mode == "enforce", emit=emit)
+                                    enforce=args.mode == "enforce", emit=emit, emit_receipt=emit)
+        changes = definitions.Changes()
+
+        def reload_definitions():
+            while not done.wait(1):
+                try:
+                    old = monitor.scanner
+                    pack = changes.poll(old.gate.pack)
+                    if pack:
+                        new_gate = PreExecutionGate(denied, scanners, pack=pack)
+                        monitor.scanner = CachedScanner(new_gate, old.trusted, old.model)
+                        print(json.dumps(dict(event="DEFINITIONS_CHANGED", definition_version=pack.version)),
+                              flush=True)
+                except (OSError, ValueError) as error:
+                    print(json.dumps(dict(event="DEFINITION_LOAD_ERROR", reason=str(error))), flush=True)
+
+        threading.Thread(target=reload_definitions, daemon=True).start()
         print(f"ShieldBot monitoring started in {args.mode} mode", flush=True)
         poller = select.poll()
         poller.register(group.fd, select.POLLIN)
@@ -323,6 +342,7 @@ def main() -> None:
         parser.exit(2, f"shieldbotd: {error}\n")
     finally:
         if monitor is not None:
+            done.set()
             monitor.close()
         elif group is not None:
             group.close()

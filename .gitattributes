@@ -1,0 +1,3 @@
+definition-feed/** -text
+shieldbot/data/baseline.json -text
+shieldbot/data/root.json -text
