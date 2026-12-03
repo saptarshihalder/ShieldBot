@@ -1,6 +1,6 @@
-# ShieldBot 0.4.0 completion checks
+# ShieldBot 0.4.1 completion checks
 
-| Phase | Shipped in 0.4.0 | Completion check still needed |
+| Phase | Shipped in 0.4.1 | Completion check still needed |
 | --- | --- | --- |
 | 0 · Project | Apache-2.0 user-space license, GPL-2.0-only kernel license, CI, versioned wheel and Debian package, research package, introduction and demo GIF | Check the CI badge on the intended release commit. |
 | 1 · Linux | Fanotify execution permission gate, local hash cache, 200 ms fail-open decision budget, systemd install, decoy alerts, native definitions and optional YARA-X, authenticated APT trust pins | Verify every protected mount on representative Ubuntu desktops and measure tail latency. Distro pin generation, CIRCL evidence ingestion, and managed process containment require their own checks. |

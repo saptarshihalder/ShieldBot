@@ -83,6 +83,8 @@ def generate(summary, bundle, vibe):
     prompt = ("<|im_start|>system\nRestate the supplied scan finding in one short sentence. "
               "Use only the facts supplied. Give no advice.<|im_end|>\n<|im_start|>user\n"
               + summary + "<|im_end|>\n<|im_start|>assistant\n")
+    if vibe:
+        prompt += "<think>\n\n</think>\n\n"
     executable = runtime / ("llama-completion.exe" if os.name == "nt" else "llama-completion")
     env = {key: os.environ[key] for key in ("SystemRoot", "TEMP", "TMP", "LANG") if key in os.environ}
     env["PATH"] = str(runtime) + os.pathsep + os.defpath
