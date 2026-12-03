@@ -45,6 +45,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (saved != null) resumeRequest = saved.getBoolean("resume");
         getWindow().setStatusBarColor(Color.rgb(13, 13, 14));
         getWindow().setNavigationBarColor(Color.rgb(13, 13, 14));
         ScrollView page = new ScrollView(this);
@@ -85,6 +86,11 @@ public final class MainActivity extends Activity {
         stop.setVisibility(View.GONE);
     }
 
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("resume", resumeRequest);
+    }
+
     private void chooseFile() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -100,6 +106,11 @@ public final class MainActivity extends Activity {
         Intent intent = new Intent(this, ScanService.class).setAction(file == null && resumeRequest ? "resume" : "scan");
         if (file != null) intent.setData(file).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startForegroundService(intent);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED && !getSharedPreferences("scan", MODE_PRIVATE).getBoolean("askedNotify", false)) {
+            getSharedPreferences("scan", MODE_PRIVATE).edit().putBoolean("askedNotify", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 13);
+        }
     }
 
     private void requestAccess() {
@@ -165,7 +176,7 @@ public final class MainActivity extends Activity {
             revision = latest;
             while (activity.getChildCount() > 2) activity.removeViewAt(2);
             String previous = "";
-            for (String[] row : DeviceJob.report(this)) {
+            for (String[] row : DeviceJob.report(this, prefs.getString("database", "device.sqlite"))) {
                 String group = row[0].equals("Signature match") ? "Detections" : "Coverage details";
                 if (!previous.equals(group)) label(activity, group, 16, Color.WHITE, true);
                 label(activity, row[0], 15, group.equals("Detections") ? RED : MUTED, true);

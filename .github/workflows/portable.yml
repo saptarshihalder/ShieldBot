@@ -38,6 +38,8 @@ jobs:
             --add-data 'shieldbot/data:shieldbot/data' packaging/portable/dashboard.py
           if [[ "$RUNNER_OS" == Linux ]]; then mv dist/ShieldBot dist/ShieldBot-linux-x64; fi
           "./dist/${{ matrix.file }}" --help
+          python tests/check_packaged_scan.py "./dist/${{ matrix.file }}"
+          python -m unittest discover -s tests -p test_device.py -v
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ matrix.file }}

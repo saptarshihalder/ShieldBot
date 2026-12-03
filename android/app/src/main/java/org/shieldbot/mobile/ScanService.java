@@ -49,12 +49,15 @@ public final class ScanService extends Service {
         running = true;
         cancelled = false;
         SharedPreferences prefs = getSharedPreferences("scan", MODE_PRIVATE);
-        prefs.edit().putString("status", "Scanning…").putString("summary", "").putString("path", "")
-            .putBoolean("resume", intent.getData() == null).apply();
+        boolean device = intent.getData() == null;
+        String database = device ? "device.sqlite" : "document.sqlite";
+        boolean previousResume = prefs.getBoolean("resume", false);
+        prefs.edit().putString("database", database).putString("status", "Scanning…").putString("summary", "").putString("path", "")
+            .putBoolean("resume", device || previousResume).apply();
         worker.execute(() -> {
             String status = "Scan completed";
-            boolean resume = intent.getData() == null;
-            try (DeviceJob job = new DeviceJob(this, () -> cancelled, (path, summary, redraw) -> {
+            boolean resume = device || previousResume;
+            try (DeviceJob job = new DeviceJob(this, database, () -> cancelled, (path, summary, redraw) -> {
                 SharedPreferences.Editor editor = prefs.edit().putString("path", path).putString("summary", summary);
                 if (redraw) editor.putLong("revision", System.nanoTime());
                 editor.apply();
@@ -65,7 +68,7 @@ public final class ScanService extends Service {
             })) {
                 try {
                     job.run("resume".equals(intent.getAction()), intent.getData());
-                    resume = false;
+                    if (device) resume = false;
                 } catch (CancellationException error) {
                     job.interrupted();
                     status = "Scan cancelled";

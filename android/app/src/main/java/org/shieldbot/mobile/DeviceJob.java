@@ -42,14 +42,14 @@ final class DeviceJob implements AutoCloseable {
     private final BooleanSupplier cancelled;
     private final Listener listener;
     private final Scanner scanner;
-    private final JSONArray[] findings = {new JSONArray()};
+    private JSONArray findings = new JSONArray();
     private long files, members, bytes, matches, gaps, pendingBytes;
     private long updated, committed;
     private String current = "";
     private boolean dirty;
     private boolean transaction;
 
-    DeviceJob(Context context, BooleanSupplier cancelled, Listener listener) throws Exception {
+    DeviceJob(Context context, String database, BooleanSupplier cancelled, Listener listener) throws Exception {
         this.context = context;
         this.cancelled = cancelled;
         this.listener = listener;
@@ -62,12 +62,12 @@ final class DeviceJob implements AutoCloseable {
             pack = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
         }
         scanner = new Scanner(pack, cancelled, (title, detail) ->
-            findings[0].put(new JSONArray().put(title).put(detail)));
+            findings.put(new JSONArray().put(title).put(detail)));
         scanner.progress = n -> {
             pendingBytes = n;
             update(false);
         };
-        db = context.openOrCreateDatabase("device.sqlite", Context.MODE_PRIVATE, null);
+        db = context.openOrCreateDatabase(database, Context.MODE_PRIVATE, null);
         db.enableWriteAheadLogging();
         db.execSQL("create table if not exists job(active integer, version integer)");
         db.execSQL("create table if not exists files(id text primary key, stamp text, bytes integer, members integer, results text, seen integer)");
@@ -76,9 +76,9 @@ final class DeviceJob implements AutoCloseable {
         db.execSQL("create table if not exists report(kind text, detail text, location text, n integer, primary key(kind,location))");
     }
 
-    static List<String[]> report(Context context) {
+    static List<String[]> report(Context context, String database) {
         List<String[]> rows = new ArrayList<>();
-        File path = context.getDatabasePath("device.sqlite");
+        File path = context.getDatabasePath(database);
         if (!path.exists()) return rows;
         try (SQLiteDatabase read = SQLiteDatabase.openDatabase(path.getPath(), null, SQLiteDatabase.OPEN_READONLY)) {
             for (String group : new String[]{"=", "!="}) {
@@ -141,7 +141,7 @@ final class DeviceJob implements AutoCloseable {
     private void file(Path path, String label) throws Exception {
         for (int attempt = 0; attempt < 2; attempt++) {
             StructStat stat = Os.lstat(path.toString());
-            String id = stat.st_dev + "/" + stat.st_ino;
+            String id = stat.st_ino == 0 ? path.toString() : stat.st_dev + "/" + stat.st_ino;
             String stamp = stamp(path, stat);
             try (Cursor row = db.rawQuery("select stamp,bytes,members,results,seen from files where id=?", new String[]{id})) {
                 if (row.moveToFirst()) {
@@ -163,7 +163,7 @@ final class DeviceJob implements AutoCloseable {
                 }
             }
             long beforeBytes = scanner.bytesRead, beforeMembers = scanner.members;
-            findings[0] = new JSONArray();
+            findings = new JSONArray();
             try (InputStream in = Channels.newInputStream(Files.newByteChannel(path,
                     StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS))) {
                 scanner.file(path.toString(), in);
@@ -177,8 +177,8 @@ final class DeviceJob implements AutoCloseable {
             }
             long entries = scanner.members - beforeMembers;
             db.execSQL("insert or replace into files values(?,?,?,?,?,1)",
-                new Object[]{id, stamp, read, entries, findings[0].toString()});
-            apply(findings[0], path, label);
+                new Object[]{id, stamp, read, entries, findings.toString()});
+            apply(findings, path, label);
             bytes += read;
             members += entries;
             files++;
@@ -251,7 +251,7 @@ final class DeviceJob implements AutoCloseable {
                 files = scanner.files;
                 bytes = scanner.bytesRead;
                 members = scanner.members;
-                apply(findings[0], new File("Document").toPath(), "");
+                apply(findings, new File("Document").toPath(), "");
             }
         } else {
             for (ApplicationInfo app : context.getPackageManager().getInstalledApplications(0)) {
