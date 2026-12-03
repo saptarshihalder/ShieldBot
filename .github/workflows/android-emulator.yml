@@ -14,13 +14,13 @@ jobs:
   full-scan:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      ANDROID_HOME: ${{ runner.temp }}/shieldbot-android
-      ANDROID_SDK_ROOT: ${{ runner.temp }}/shieldbot-android
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install emulator and Android 15
         run: |
+          export ANDROID_HOME="$RUNNER_TEMP/shieldbot-android"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$ANDROID_HOME" "$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
           mkdir -p "$ANDROID_HOME/cmdline-tools"
           curl -fLsS --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
           printf '%s  %s\n' 5fdcc763663eefb86a5b8879697aa6088b041e70 "$RUNNER_TEMP/android-tools.zip" | sha1sum -c

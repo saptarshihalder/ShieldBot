@@ -79,7 +79,7 @@ def run(apk, evidence):
         text("Ready")
 
         begin()
-        switch = await_node(
+        await_node(
             lambda node: node.get("package") == "com.android.settings" and
             node.get("checkable") == "true" and node.get("checked") == "false",
             "Android all-files permission switch",
