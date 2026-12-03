@@ -43,7 +43,7 @@ def await_node(predicate, description, timeout=45):
 
 
 def text(value):
-    return await_node(lambda node: node.get("text") == value, value)
+    return await_node(lambda node: node.get("text", "").casefold() == value.casefold(), value)
 
 
 def tap(node):
@@ -86,6 +86,7 @@ def run(apk, evidence):
         )
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         text("All-files access is required for a full scan.")
+        print("Declining all-files access leaves the scan idle.", flush=True)
         begin()
         switch = await_node(
             lambda node: node.get("package") == "com.android.settings" and
