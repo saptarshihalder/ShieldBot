@@ -17,6 +17,35 @@ _FPR = 0.001
 _MIN_NEGATIVES = 1000
 
 
+def distribution(blob: bytes) -> list[float]:
+    frequencies = np.zeros(256, dtype=np.int64)
+    values = np.frombuffer(blob, dtype=np.uint8)
+    for start in range(0, len(blob), 262144):
+        frequencies += np.bincount(values[start:start + 262144], minlength=256)
+    counts = frequencies / len(blob)
+    present = counts[counts > 0]
+    return [float(-np.dot(present, np.log2(present))), *counts.tolist()]
+
+
+def pe_features(blob: bytes) -> list[float]:
+    if len(blob) < 64 or blob[:2] != b"MZ":
+        raise ValueError("not a supported PE header")
+    offset, = struct.unpack_from("<I", blob, 60)
+    if offset < 64 or offset + 24 > len(blob) or blob[offset:offset + 4] != b"PE\0\0":
+        raise ValueError("invalid PE signature")
+    machine, sections, _, _, _, size, flags = struct.unpack_from("<HHIIIHH", blob, offset + 4)
+    optional = offset + 24
+    if size < 72 or optional + size > len(blob):
+        raise ValueError("truncated PE optional header")
+    magic, major, minor, code, initialized = struct.unpack_from("<HBBII", blob, optional)
+    if magic not in (0x10B, 0x20B):
+        raise ValueError("unsupported PE optional header")
+    image_size, = struct.unpack_from("<I", blob, optional + 56)
+    subsystem, dll_flags = struct.unpack_from("<HH", blob, optional + 68)
+    return [math.log2(len(blob)), machine, sections, flags, magic, major, minor, math.log2(1 + code),
+            math.log2(1 + initialized), math.log2(1 + image_size), subsystem, dll_flags, *distribution(blob)]
+
+
 def elf_features(blob: bytes) -> list[float]:
     """Describe ELF headers and byte distribution without interpreting code."""
     if len(blob) < 52 or blob[:4] != b"\x7fELF" or blob[4] not in (1, 2) or blob[5] not in (1, 2):
@@ -29,12 +58,9 @@ def elf_features(blob: bytes) -> list[float]:
     kind, machine, _, _, program_offset, section_offset, flags, _, _, programs, _, sections, _ = (
         struct.unpack_from(fmt, blob, 16)
     )
-    counts = np.bincount(np.frombuffer(blob, dtype=np.uint8), minlength=256) / len(blob)
-    present = counts[counts > 0]
-    entropy = float(-np.dot(present, np.log2(present)))
     return [math.log2(len(blob)), float(bits), float(blob[5]), float(kind), float(machine),
             math.log2(1 + program_offset), math.log2(1 + section_offset),
-            float(flags), float(programs), float(sections), entropy, *counts.tolist()]
+            float(flags), float(programs), float(sections), *distribution(blob)]
 
 
 def load_corpus(path: Path) -> dict[str, list[dict]]:
@@ -93,7 +119,10 @@ def rates(records: list[dict], scores: np.ndarray, threshold: float) -> dict:
             "packed_clean_fpr": packed_fp / packed_count if packed_count else None}
 
 
-def train(corpus: Path, output: Path) -> dict:
+WATCH_FEATURES = {"elf": (267, elf_features), "pe": (269, pe_features)}
+
+
+def train(corpus: Path, output: Path, watch_format: str | None = None) -> dict:
     from lightgbm import LGBMClassifier
     from onnxmltools import convert_lightgbm
     from onnxmltools.convert.common.data_types import FloatTensorType
@@ -105,6 +134,8 @@ def train(corpus: Path, output: Path) -> dict:
     ]
     if set(y) != {0, 1}:
         raise ValueError("training needs both classes")
+    if watch_format and x.shape[1] != WATCH_FEATURES[watch_format][0]:
+        raise ValueError("training vectors do not match the selected watch feature schema")
     model = LGBMClassifier(n_estimators=300, random_state=3, n_jobs=2, verbosity=-1)
     model.fit(x, y)
 
@@ -115,10 +146,28 @@ def train(corpus: Path, output: Path) -> dict:
     calibration = [row for row in splits["calibration"] if row["label"] == 0]
     if len(calibration) < _MIN_NEGATIVES:
         raise ValueError("calibration needs at least 1,000 clean records")
-    threshold = calibrate(predict(calibration))
-    result = rates(splits["test"], predict(splits["test"]), threshold)
     converted = convert_lightgbm(model, initial_types=[("features", FloatTensorType([None, x.shape[1]]))],
                                  zipmap=False)
+    for tensor in converted.graph.output:
+        tensor.type.tensor_type.shape.dim[0].dim_param = "batch"
+    if watch_format:
+        from onnxruntime import InferenceSession
+
+        session = InferenceSession(converted.SerializeToString(), providers=["CPUExecutionProvider"])
+
+        def exported_scores(records):
+            features = np.asarray([row["features"] for row in records], dtype=np.float32)
+            probabilities = session.run(None, {"features": features})[1]
+            return probabilities[:, 1].astype(np.float64)
+
+        threshold = calibrate(exported_scores(calibration))
+        scores = exported_scores(splits["test"])
+        converted.metadata_props.add(key="shieldbot.schema", value=f"{watch_format}-v1")
+        converted.metadata_props.add(key="shieldbot.threshold", value=repr(threshold))
+    else:
+        threshold = calibrate(predict(calibration))
+        scores = predict(splits["test"])
+    result = rates(splits["test"], scores, threshold)
     checker.check_model(converted)
     with output.open("xb") as stream:
         stream.write(converted.SerializeToString())
@@ -128,8 +177,8 @@ def train(corpus: Path, output: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    feature = commands.add_parser("elf-features")
-    feature.add_argument("file", type=Path)
+    for name in WATCH_FEATURES:
+        commands.add_parser(f"{name}-features").add_argument("file", type=Path)
     packer = commands.add_parser("pack-clean-fixture")
     packer.add_argument("file", type=Path)
     packer.add_argument("output", type=Path)
@@ -137,17 +186,18 @@ def main() -> None:
     training = commands.add_parser("train")
     training.add_argument("corpus", type=Path)
     training.add_argument("output", type=Path)
+    training.add_argument("--watch-format", choices=tuple(WATCH_FEATURES))
     args = parser.parse_args()
     try:
         if args.action == "train":
-            result = train(args.corpus, args.output)
+            result = train(args.corpus, args.output, args.watch_format)
         else:
             with args.file.open("rb") as stream:
                 content = stream.read(32 * 1024 * 1024 + 1)
             if len(content) > 32 * 1024 * 1024:
-                raise ValueError("ELF feature input exceeds 32 MiB")
-            if args.action == "elf-features":
-                result = elf_features(content)
+                raise ValueError("feature input exceeds 32 MiB")
+            if args.action.endswith("-features"):
+                result = WATCH_FEATURES[args.action.removesuffix("-features")][1](content)
             else:
                 import hashlib
                 from tempfile import TemporaryDirectory

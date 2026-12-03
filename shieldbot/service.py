@@ -16,6 +16,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
+from .intake import ExecutableReview
 from .fanotify import FAN_OPEN, FAN_OPEN_EXEC_PERM, FAN_Q_OVERFLOW, Event, Fanotify
 from .preexec import (EICAR_SHA256, MAX_EXECUTABLE_BYTES, ClamdSocket, PreExecutionGate,
                       ScanReceipt, YaraX, read_digests)
@@ -24,7 +25,11 @@ _DEADLINE = 0.2
 _WORKERS = 4
 _MAX_PENDING = 32
 
+_BLOCK_REASONS = {"BLOCKED_SIGNATURE": "SIGNATURE_MATCH", "MODEL_THRESHOLD": "MODEL_THRESHOLD"}
+
 _EXPLANATIONS = {
+    "MODEL_THRESHOLD": "The executable reached the configured ELF malware-model threshold.",
+    "LATE_MODEL_THRESHOLD": "The scanned snapshot reached the ELF model threshold after permission was granted.",
     "SIGNATURE_MATCH": "The executable matched a configured local signature.",
     "DEADLINE": "The execution scan exceeded the decision budget and execution was allowed.",
     "LATE_SIGNATURE_MATCH": "The scanned snapshot matched a signature after the execution was allowed.",
@@ -66,7 +71,9 @@ class FileIdentity:
 class CachedScanner:
     """Cache completed scans by file identity for this process and policy."""
 
-    def __init__(self, gate: PreExecutionGate, trusted: frozenset[str] = frozenset()) -> None:
+    def __init__(self, gate: PreExecutionGate, trusted: frozenset[str] = frozenset(),
+                 model: ExecutableReview | None = None) -> None:
+        self.model = model
         self.gate = gate
         self.trusted = trusted
         self.cache: OrderedDict[FileIdentity, tuple[float, ScanReceipt]] = OrderedDict()
@@ -83,6 +90,13 @@ class CachedScanner:
         if len(content) != identity.size or FileIdentity.read(fd) != identity:
             raise ValueError("file changed during scan")
         receipt = self.gate.inspect(content, trusted=self.trusted)
+        if self.model and receipt.status in {"CONTAINMENT_REQUIRED", "SCAN_UNAVAILABLE"}:
+            try:
+                if self.model("", content):
+                    receipt = ScanReceipt(receipt.digest, "MODEL_THRESHOLD", unavailable=receipt.unavailable)
+            except RuntimeError:
+                receipt = ScanReceipt(receipt.digest, "SCAN_UNAVAILABLE",
+                                      unavailable=(*receipt.unavailable, "elf_model"))
         if receipt.status != "SCAN_UNAVAILABLE":
             with self.lock:
                 self.cache[identity] = (time.monotonic() + 60, receipt)
@@ -171,8 +185,8 @@ class PermissionMonitor:
                     continue
                 if self.clock() >= task.deadline:
                     self.expire(task)
-                elif receipt.status == "BLOCKED_SIGNATURE":
-                    self.finish(task.event, "SIGNATURE_MATCH")
+                elif receipt.status in _BLOCK_REASONS:
+                    self.finish(task.event, _BLOCK_REASONS[receipt.status])
                 elif receipt.status == "SCAN_UNAVAILABLE":
                     self.finish(task.event, "SCAN_UNAVAILABLE")
                 else:
@@ -186,8 +200,8 @@ class PermissionMonitor:
                 _, receipt = future.result()
             except (OSError, ValueError, RuntimeError):
                 continue
-            if receipt.status == "BLOCKED_SIGNATURE":
-                self.emit("LATE_SIGNATURE_MATCH", "ALERT")
+            if receipt.status in _BLOCK_REASONS:
+                self.emit("LATE_" + _BLOCK_REASONS[receipt.status], "ALERT")
 
     def expire(self, task: Pending) -> None:
         self.finish(task.event, "DEADLINE")
@@ -195,7 +209,8 @@ class PermissionMonitor:
             self.expired.add(task.future)
 
     def finish(self, event: Event, code: str | None = None) -> None:
-        deny = code == "SIGNATURE_MATCH" and self.enforce
+        actionable = code in _BLOCK_REASONS.values()
+        deny = actionable and self.enforce
         try:
             self.group.respond(event, deny=deny)
         except OSError as error:
@@ -204,7 +219,7 @@ class PermissionMonitor:
         finally:
             os.close(event.fd)
         if code is not None:
-            decision = "BLOCKED" if deny else "WOULD_BLOCK" if code == "SIGNATURE_MATCH" else "ALLOWED"
+            decision = "BLOCKED" if deny else "WOULD_BLOCK" if actionable else "ALLOWED"
             self.emit(code, decision)
 
     def close(self) -> None:
@@ -234,6 +249,7 @@ def main() -> None:
     parser.add_argument("--denylist", type=Path)
     parser.add_argument("--trusted-hashes", type=Path)
     parser.add_argument("--use-default-trusted-hashes", action="store_true")
+    parser.add_argument("--elf-model", type=Path)
     parser.add_argument("--yara-rules", type=Path)
     parser.add_argument("--clamd-socket", type=Path)
     parser.add_argument("--use-default-clamd", action="store_true", help="use the local daemon if its socket exists")
@@ -255,6 +271,7 @@ def main() -> None:
         if clamd is not None:
             scanners.append(("clamav", ClamdSocket(clamd)))
         gate = PreExecutionGate(tuple(read_digests(args.denylist) | {EICAR_SHA256}), scanners)
+        model = ExecutableReview(args.elf_model, "elf") if args.elf_model else None
         group = Fanotify()
         for mount in args.mount or ["/"]:
             group.mark(mount, FAN_OPEN_EXEC_PERM, filesystem=True)
@@ -290,7 +307,7 @@ def main() -> None:
                 if metadata.st_uid != 0 or metadata.st_mode & 0o022:
                     raise PermissionError("packaged trust file must be root-owned and read-only to other users")
                 trusted = candidate
-        monitor = PermissionMonitor(group, CachedScanner(gate, read_digests(trusted)),
+        monitor = PermissionMonitor(group, CachedScanner(gate, read_digests(trusted), model),
                                     enforce=args.mode == "enforce", emit=emit)
         print(f"ShieldBot monitoring started in {args.mode} mode", flush=True)
         poller = select.poll()

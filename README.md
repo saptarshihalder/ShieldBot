@@ -32,6 +32,10 @@ The demo uses synthetic traces and local replay fixtures. It stages compiler and
 
 To keep the demo plans, run `python -m shieldbot.daemon --artifact-db demo.sqlite3` and copy a plan ID from the output. Inspect the encoded contents and hashes with `python -m shieldbot.reality_sandbox --db demo.sqlite3 inspect PLAN_ID`. Use `approve` or `discard` in place of `inspect` to record your decision.
 
+## Watch a folder on Windows or Linux
+
+Install the realtime extra with `python -m pip install ".[realtime]"` from this checkout. Run `shieldbot watch ~/Downloads` on Linux or `shieldbot watch "$env:USERPROFILE\Downloads"` in PowerShell. ShieldBot scans existing files, then inspects writes and renames as they arrive. It checks nested ZIP members, runs local file-type inference for disguised executables and uses the configured AMSI provider on Windows. An optional release folder admits only reviewed filenames and exact digests that passed inspection. The guide covers startup at sign-in, operating limits and optional trained PE and ELF models. [Real-time folder protection](docs/realtime.md)
+
 ## Scan a downloads folder on Linux
 
 `shieldbot scan ~/Downloads` uses the local ClamAV daemon when its standard socket is available, then falls back to an installed `clamscan` at startup. Install ClamAV and current definitions for this mode. To select engines explicitly, supply `--clamd-socket PATH` or `--clamav`, an exact SHA-256 denylist, or YARA-X rules. Each run prints the selected engines first.
@@ -129,7 +133,7 @@ Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_
 
 ## Windows companion, packaging, and updates
 
-`python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. AMSI provider registration, ETW monitoring, VSS rollback, and ProjFS integration remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
+`python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. The `watch` command also uses AMSI for live folder inspections. System-wide Windows execution interception and rollback remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
 
 `packaging/deb/build.sh shieldbot_0.3.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
 

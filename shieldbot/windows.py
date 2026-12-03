@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import os
+from contextlib import contextmanager
 from pathlib import Path
 
 MAX_SCAN_BYTES = 32 * 1024 * 1024
@@ -68,6 +69,79 @@ def main() -> None:
     print(result)
     if result in ("BLOCKED_BY_ADMIN", "DETECTED"):
         raise SystemExit(1)
+
+
+class AmsiScanner:
+    def scan(self, data: bytes) -> bool:
+        return bool(data) and scan(data) in {"DETECTED", "BLOCKED_BY_ADMIN"}
+
+
+def _open_handle(path: Path, *, directory: bool):
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True, winmode=0x800)
+    create = kernel.CreateFileW
+    create.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    create.restype = wintypes.HANDLE
+    final_name = kernel.GetFinalPathNameByHandleW
+    final_name.argtypes = (wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD)
+    final_name.restype = wintypes.DWORD
+    close = kernel.CloseHandle
+    close.argtypes = (wintypes.HANDLE,)
+    close.restype = wintypes.BOOL
+    attributes = kernel.GetFileInformationByHandleEx
+    attributes.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+    attributes.restype = wintypes.BOOL
+    flags = 0x00200000 | (0x02000000 if directory else 0)
+    handle = create(str(path), 0x80 if directory else 0x80000000, 3 if directory else 5, None, 3, flags, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        tag = (wintypes.DWORD * 2)()
+        if not attributes(handle, 9, ctypes.byref(tag), ctypes.sizeof(tag)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if tag[0] & 0x400 or bool(tag[0] & 0x10) != directory:
+            raise ValueError("unexpected Windows file type or reparse point")
+        name = ctypes.create_unicode_buffer(32768)
+        size = final_name(handle, name, len(name), 0)
+        if not 0 < size < len(name):
+            raise OSError("cannot resolve opened Windows file")
+        expected = str(path)
+        if expected.startswith("\\\\"):
+            expected = "\\\\?\\UNC\\" + expected[2:]
+        else:
+            expected = "\\\\?\\" + expected
+        if name.value != expected:
+            raise ValueError("opened file resolves outside its expected path")
+        return handle
+    except BaseException:
+        close(handle)
+        raise
+
+
+@contextmanager
+def directory_guard(path):
+    from _winapi import CloseHandle
+
+    handle = _open_handle(path, directory=True)
+    try:
+        yield path
+    finally:
+        CloseHandle(handle)
+
+
+def open_snapshot(path):
+    import msvcrt
+    from _winapi import CloseHandle
+
+    handle = _open_handle(path, directory=False)
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except BaseException:
+        CloseHandle(handle)
+        raise
+    return os.fdopen(fd, "rb")
 
 
 if __name__ == "__main__":

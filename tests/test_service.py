@@ -42,6 +42,30 @@ class ServiceTests(unittest.TestCase):
                 finally:
                     monitor.close()
 
+    def test_model_enforcement_shadow_and_precedence(self):
+        for enforce in (False, True):
+            group, emit = Mock(), Mock()
+            model = Mock(return_value={"score": 0.95})
+            scanner = CachedScanner(PreExecutionGate(), model=model)
+            monitor = PermissionMonitor(group, scanner, enforce=enforce, emit=emit, clock=lambda: 0)
+            try:
+                event = Event(FAN_OPEN_EXEC_PERM, os.open(self.path, os.O_RDONLY), 10)
+                monitor.accept(event, 0.2)
+                monitor.pending[0].future.result(timeout=5)
+                monitor.flush()
+                group.respond.assert_called_once_with(event, deny=enforce)
+                emit.assert_called_once_with("MODEL_THRESHOLD", "BLOCKED" if enforce else "WOULD_BLOCK")
+            finally:
+                monitor.close()
+        model = Mock(side_effect=RuntimeError("unavailable"))
+        with self.path.open("rb") as stream:
+            scanner = CachedScanner(PreExecutionGate((self.digest,)), model=model)
+            self.assertEqual(scanner.scan(stream.fileno())[1].status, "BLOCKED_SIGNATURE")
+            model.assert_not_called()
+            scanner = CachedScanner(PreExecutionGate(), model=model)
+            self.assertEqual(scanner.scan(stream.fileno())[1].status, "SCAN_UNAVAILABLE")
+            self.assertFalse(scanner.cache)
+
     def test_deadline_allows_when_worker_still_in_progress(self):
         group, emit, scanner = Mock(), Mock(), Mock()
         gate = threading.Event()
