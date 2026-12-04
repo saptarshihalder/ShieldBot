@@ -12,7 +12,7 @@ import zlib
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .preexec import (MAX_EXECUTABLE_BYTES,
+from .preexec import (MAX_EXECUTABLE_BYTES, LargeSnapshot,
                       PreExecutionGate, YaraX, read_digests, read_snapshot)
 
 _MAX_MEMBERS = 1024
@@ -77,6 +77,32 @@ class FileScan:
         self.totals.incomplete += 1
         self.emit(dict(type="incomplete", path=path, members=members, reason=reason,
                        definition_version=self.gate.pack.version))
+
+    def inspect_large(self, snapshot, path):
+        self.totals.files += 1
+        receipt = self.gate.inspect_file(snapshot.head, digest=snapshot.digest)
+        if receipt.signatures:
+            self.totals.matches += 1
+            self.emit(dict(type="match", path=path, members=(), sha256=receipt.digest,
+                           signatures=receipt.signatures, definition_version=receipt.definition_version,
+                           evidence=receipt.evidence))
+        if receipt.unavailable:
+            self.issue(path, (), "unavailable scanners: " + ", ".join(receipt.unavailable))
+        for review in self.reviews:
+            try:
+                finding = review(path, snapshot.head)
+            except RuntimeError as error:
+                self.issue(path, (), str(error))
+            else:
+                if finding:
+                    self.emit(dict(type="review", path=path, members=(), sha256=receipt.digest,
+                                   definition_version=receipt.definition_version, **finding))
+
+    def snapshot(self, content, path):
+        if isinstance(content, LargeSnapshot):
+            self.inspect_large(content, path)
+        else:
+            self.inspect(content, path, (), ArchiveBudget())
 
     def inspect(self, data, path, members, budget):
         if members:
@@ -169,8 +195,8 @@ class FileScan:
                 pinned = f"/proc/self/fd/{fd}"
                 if stat.S_ISREG(info.st_mode):
                     with open(pinned, "rb") as source:
-                        content = read_snapshot(source, allow_empty=True)
-                    self.inspect(content, path, (), ArchiveBudget())
+                        content = read_snapshot(source, allow_empty=True, stream_large=True)
+                    self.snapshot(content, path)
                 elif stat.S_ISDIR(info.st_mode):
                     identity = (info.st_dev, info.st_ino)
                     if identity in ancestors or len(ancestors) >= _MAX_DIRECTORY_DEPTH:
@@ -217,7 +243,7 @@ class FileScan:
                             self.issue(path, (), "filesystem entry limit")
                             break
                         try:
-                            self.inspect(tree.snapshot(file), str(file), (), ArchiveBudget())
+                            self.snapshot(tree.snapshot(file, stream_large=True), str(file))
                         except (OSError, ValueError) as error:
                             self.issue(str(file), (), str(error))
             except (OSError, ValueError) as error:

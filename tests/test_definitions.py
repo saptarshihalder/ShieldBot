@@ -101,12 +101,14 @@ class NativeTests(unittest.TestCase):
         old_meta = {p: p.read_bytes() for p in (feed / "metadata").iterdir()}
         pack.write_bytes(self.candidate())
         publish(feed, keys, pack)
-        target = feed / "targets/pack.json"
-        target.write_bytes(b"x" + pack.read_bytes()[1:])
+        published = {path: path.read_bytes() for path in (feed / "targets").iterdir()}
+        for path, data in published.items():
+            path.write_bytes(b"x" + data[1:])
         with self.assertRaises(exceptions.RepositoryError):
             refresh()
         self.assertEqual(definitions.current(state).version, self.version)
-        target.write_bytes(pack.read_bytes())
+        for path, data in published.items():
+            path.write_bytes(data)
         self.assertEqual(refresh(), self.version + 1)
         timestamp = feed / "metadata/timestamp.json"
         doc = Metadata.from_file(str(timestamp))

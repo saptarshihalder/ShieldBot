@@ -16,7 +16,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import definitions
+from . import definitions, heuristics
 from .intake import ExecutableReview
 from .fanotify import FAN_OPEN, FAN_OPEN_EXEC_PERM, FAN_Q_OVERFLOW, Event, Fanotify
 from .preexec import (MAX_EXECUTABLE_BYTES, PreExecutionGate,
@@ -26,10 +26,13 @@ _DEADLINE = 0.2
 _WORKERS = 4
 _MAX_PENDING = 32
 
-_BLOCK_REASONS = {"BLOCKED_SIGNATURE": "SIGNATURE_MATCH", "MODEL_THRESHOLD": "MODEL_THRESHOLD"}
+_BLOCK_REASONS = {"BLOCKED_SIGNATURE": "SIGNATURE_MATCH", "MODEL_THRESHOLD": "MODEL_THRESHOLD",
+                  "HEURISTIC_MALICIOUS": "HEURISTIC_MATCH"}
 
 _EXPLANATIONS = {
     "MODEL_THRESHOLD": "The executable reached the configured ELF malware-model threshold.",
+    "HEURISTIC_MATCH": "The executable's structure and content scored as malicious.",
+    "LATE_HEURISTIC_MATCH": "The scanned snapshot scored as malicious after permission was granted.",
     "LATE_MODEL_THRESHOLD": "The scanned snapshot reached the ELF model threshold after permission was granted.",
     "SIGNATURE_MATCH": "The executable matched a configured local signature.",
     "DEADLINE": "The execution scan exceeded the decision budget and execution was allowed.",
@@ -73,8 +76,9 @@ class CachedScanner:
     """Cache completed scans by file identity for this process and policy."""
 
     def __init__(self, gate: PreExecutionGate, trusted: frozenset[str] = frozenset(),
-                 model: ExecutableReview | None = None) -> None:
+                 model: ExecutableReview | None = None, heuristics: bool = True) -> None:
         self.model = model
+        self.heuristics = heuristics
         self.gate = gate
         self.trusted = trusted
         self.cache: OrderedDict[FileIdentity, tuple[float, ScanReceipt]] = OrderedDict()
@@ -91,6 +95,9 @@ class CachedScanner:
         if len(content) != identity.size or FileIdentity.read(fd) != identity:
             raise ValueError("file changed during scan")
         receipt = self.gate.inspect(content, trusted=self.trusted)
+        if self.heuristics and receipt.status == "CONTAINMENT_REQUIRED":
+            if heuristics.analyze("", content).verdict == "malicious":
+                receipt = replace(receipt, status="HEURISTIC_MALICIOUS")
         if self.model and receipt.status in {"CONTAINMENT_REQUIRED", "SCAN_UNAVAILABLE"}:
             try:
                 if self.model("", content):
@@ -262,6 +269,7 @@ def main() -> None:
     parser.add_argument("--elf-model", type=Path)
     parser.add_argument("--yara-rules", type=Path)
     parser.add_argument("--decoy", action="append", type=Path, default=[])
+    parser.add_argument("--no-heuristics", action="store_true")
     args = parser.parse_args()
     group = None
     monitor = None
@@ -310,7 +318,8 @@ def main() -> None:
                 if metadata.st_uid != 0 or metadata.st_mode & 0o022:
                     raise PermissionError("packaged trust file must be root-owned and read-only to other users")
                 trusted = candidate
-        monitor = PermissionMonitor(group, CachedScanner(gate, read_digests(trusted), model),
+        monitor = PermissionMonitor(group, CachedScanner(gate, read_digests(trusted), model,
+                                                         not args.no_heuristics),
                                     enforce=args.mode == "enforce", emit=emit, emit_receipt=emit)
         changes = definitions.Changes()
 
@@ -321,7 +330,7 @@ def main() -> None:
                     pack = changes.poll(old.gate.pack)
                     if pack:
                         new_gate = PreExecutionGate(denied, scanners, pack=pack)
-                        monitor.scanner = CachedScanner(new_gate, old.trusted, old.model)
+                        monitor.scanner = CachedScanner(new_gate, old.trusted, old.model, old.heuristics)
                         print(json.dumps(dict(event="DEFINITIONS_CHANGED", definition_version=pack.version)),
                               flush=True)
                 except (OSError, ValueError) as error:

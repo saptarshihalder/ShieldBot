@@ -1,0 +1,558 @@
+{
+  "schema": "shieldbot-brands-v1",
+  "brands": {
+    "paypal": [
+      "paypal.com",
+      "paypal.me",
+      "paypalobjects.com"
+    ],
+    "google": [
+      "google.com",
+      "google.co.in",
+      "google.co.uk",
+      "googleusercontent.com",
+      "gstatic.com",
+      "youtube.com",
+      "gmail.com",
+      "googleapis.com",
+      "withgoogle.com",
+      "google.dev",
+      "goo.gl",
+      "g.co"
+    ],
+    "gmail": [
+      "gmail.com",
+      "google.com"
+    ],
+    "microsoft": [
+      "microsoft.com",
+      "microsoftonline.com",
+      "live.com",
+      "office.com",
+      "outlook.com",
+      "office365.com",
+      "windows.com",
+      "azure.com",
+      "sharepoint.com",
+      "onedrive.com",
+      "msn.com",
+      "bing.com",
+      "xbox.com",
+      "skype.com",
+      "aka.ms",
+      "msauth.net",
+      "microsoft365.com"
+    ],
+    "outlook": [
+      "outlook.com",
+      "live.com",
+      "office.com",
+      "microsoft.com",
+      "office365.com"
+    ],
+    "office365": [
+      "office.com",
+      "office365.com",
+      "microsoft.com",
+      "microsoftonline.com"
+    ],
+    "onedrive": [
+      "onedrive.com",
+      "live.com",
+      "microsoft.com",
+      "sharepoint.com"
+    ],
+    "apple": [
+      "apple.com",
+      "icloud.com",
+      "apple.co",
+      "me.com",
+      "mzstatic.com"
+    ],
+    "icloud": [
+      "icloud.com",
+      "apple.com"
+    ],
+    "amazon": [
+      "amazon.com",
+      "amazon.in",
+      "amazon.co.uk",
+      "amazon.de",
+      "amazon.ca",
+      "amazon.co.jp",
+      "amazon.fr",
+      "amazon.it",
+      "amazon.es",
+      "amazon.com.au",
+      "amazonaws.com",
+      "amazon.jobs",
+      "amzn.to",
+      "primevideo.com",
+      "a2z.com"
+    ],
+    "netflix": [
+      "netflix.com",
+      "nflxext.com",
+      "nflximg.net"
+    ],
+    "facebook": [
+      "facebook.com",
+      "fb.com",
+      "fb.me",
+      "fbcdn.net",
+      "meta.com",
+      "messenger.com"
+    ],
+    "instagram": [
+      "instagram.com",
+      "cdninstagram.com",
+      "ig.me",
+      "meta.com"
+    ],
+    "whatsapp": [
+      "whatsapp.com",
+      "whatsapp.net",
+      "wa.me",
+      "meta.com"
+    ],
+    "telegram": [
+      "telegram.org",
+      "t.me",
+      "telegram.me",
+      "telesco.pe"
+    ],
+    "twitter": [
+      "twitter.com",
+      "x.com",
+      "t.co",
+      "twimg.com"
+    ],
+    "linkedin": [
+      "linkedin.com",
+      "lnkd.in",
+      "licdn.com"
+    ],
+    "github": [
+      "github.com",
+      "github.io",
+      "githubusercontent.com",
+      "githubassets.com",
+      "github.dev"
+    ],
+    "dropbox": [
+      "dropbox.com",
+      "dropboxusercontent.com",
+      "db.tt"
+    ],
+    "docusign": [
+      "docusign.com",
+      "docusign.net"
+    ],
+    "adobe": [
+      "adobe.com",
+      "adobelogin.com",
+      "acrobat.com",
+      "adobe.io"
+    ],
+    "steam": [
+      "steampowered.com",
+      "steamcommunity.com",
+      "steamstatic.com",
+      "steam.tv"
+    ],
+    "discord": [
+      "discord.com",
+      "discord.gg",
+      "discordapp.com",
+      "discordapp.net",
+      "discord.media"
+    ],
+    "roblox": [
+      "roblox.com",
+      "rbxcdn.com"
+    ],
+    "binance": [
+      "binance.com",
+      "binance.us",
+      "bnbstatic.com"
+    ],
+    "coinbase": [
+      "coinbase.com",
+      "coinbase.us"
+    ],
+    "metamask": [
+      "metamask.io"
+    ],
+    "chase": [
+      "chase.com",
+      "jpmorganchase.com",
+      "jpmorgan.com"
+    ],
+    "wellsfargo": [
+      "wellsfargo.com",
+      "wf.com"
+    ],
+    "bankofamerica": [
+      "bankofamerica.com",
+      "bofa.com"
+    ],
+    "hsbc": [
+      "hsbc.com",
+      "hsbc.co.uk",
+      "hsbc.co.in",
+      "us.hsbc.com"
+    ],
+    "barclays": [
+      "barclays.co.uk",
+      "barclays.com"
+    ],
+    "sbi": [
+      "sbi.co.in",
+      "onlinesbi.sbi",
+      "sbi.bank.in",
+      "onlinesbi.com",
+      "sbicard.com"
+    ],
+    "onlinesbi": [
+      "onlinesbi.sbi",
+      "onlinesbi.com",
+      "sbi.co.in"
+    ],
+    "hdfc": [
+      "hdfcbank.com",
+      "hdfc.com",
+      "hdfclife.com",
+      "hdfcbank.bank.in"
+    ],
+    "hdfcbank": [
+      "hdfcbank.com",
+      "hdfcbank.bank.in"
+    ],
+    "icici": [
+      "icicibank.com",
+      "icicidirect.com",
+      "iciciprulife.com",
+      "icicilombard.com",
+      "icici.bank.in"
+    ],
+    "icicibank": [
+      "icicibank.com",
+      "icici.bank.in"
+    ],
+    "axisbank": [
+      "axisbank.com",
+      "axis.bank.in"
+    ],
+    "kotak": [
+      "kotak.com",
+      "kotaksecurities.com",
+      "kotak.bank.in"
+    ],
+    "paytm": [
+      "paytm.com",
+      "paytm.in",
+      "paytmbank.com",
+      "paytmmall.com"
+    ],
+    "phonepe": [
+      "phonepe.com"
+    ],
+    "bhim": [
+      "bhimupi.org.in",
+      "npci.org.in"
+    ],
+    "upi": [
+      "npci.org.in",
+      "bhimupi.org.in"
+    ],
+    "aadhaar": [
+      "uidai.gov.in",
+      "myaadhaar.uidai.gov.in"
+    ],
+    "incometax": [
+      "incometax.gov.in",
+      "incometaxindia.gov.in"
+    ],
+    "irctc": [
+      "irctc.co.in",
+      "irctc.com"
+    ],
+    "flipkart": [
+      "flipkart.com",
+      "flixcart.com",
+      "fkrt.it"
+    ],
+    "myntra": [
+      "myntra.com"
+    ],
+    "swiggy": [
+      "swiggy.com",
+      "swiggy.in"
+    ],
+    "zomato": [
+      "zomato.com"
+    ],
+    "jio": [
+      "jio.com",
+      "jiocinema.com",
+      "jiomart.com",
+      "ril.com"
+    ],
+    "airtel": [
+      "airtel.in",
+      "airtel.com"
+    ],
+    "dhl": [
+      "dhl.com",
+      "dhl.de",
+      "dhl.co.in"
+    ],
+    "fedex": [
+      "fedex.com"
+    ],
+    "ups": [
+      "ups.com"
+    ],
+    "usps": [
+      "usps.com"
+    ],
+    "indiapost": [
+      "indiapost.gov.in"
+    ],
+    "ebay": [
+      "ebay.com",
+      "ebay.co.uk",
+      "ebay.de",
+      "ebay.in",
+      "ebayimg.com"
+    ],
+    "walmart": [
+      "walmart.com"
+    ],
+    "spotify": [
+      "spotify.com",
+      "scdn.co",
+      "spoti.fi"
+    ],
+    "yahoo": [
+      "yahoo.com",
+      "yahoo.co.in",
+      "yahoo.co.uk",
+      "yimg.com"
+    ],
+    "zoom": [
+      "zoom.us",
+      "zoom.com",
+      "zoomgov.com"
+    ],
+    "wetransfer": [
+      "wetransfer.com",
+      "we.tl"
+    ],
+    "tiktok": [
+      "tiktok.com",
+      "tiktokcdn.com",
+      "tiktokv.com"
+    ],
+    "snapchat": [
+      "snapchat.com",
+      "snap.com",
+      "sc-cdn.net"
+    ],
+    "epicgames": [
+      "epicgames.com",
+      "unrealengine.com",
+      "fortnite.com"
+    ],
+    "openai": [
+      "openai.com",
+      "chatgpt.com",
+      "oaistatic.com"
+    ],
+    "chatgpt": [
+      "chatgpt.com",
+      "openai.com"
+    ],
+    "visa": [
+      "visa.com",
+      "visa.co.in"
+    ],
+    "mastercard": [
+      "mastercard.com",
+      "mastercard.us",
+      "mastercard.co.in"
+    ],
+    "americanexpress": [
+      "americanexpress.com",
+      "aexp.com",
+      "amex.com"
+    ]
+  },
+  "suffixes": [
+    "co.uk",
+    "org.uk",
+    "ac.uk",
+    "gov.uk",
+    "com.au",
+    "net.au",
+    "org.au",
+    "co.in",
+    "net.in",
+    "org.in",
+    "gov.in",
+    "nic.in",
+    "ac.in",
+    "edu.in",
+    "res.in",
+    "bank.in",
+    "co.jp",
+    "ne.jp",
+    "or.jp",
+    "com.br",
+    "com.cn",
+    "com.mx",
+    "co.za",
+    "co.nz",
+    "com.sg",
+    "com.tr",
+    "com.hk",
+    "co.kr",
+    "com.tw",
+    "com.ar",
+    "co.id",
+    "com.my",
+    "com.pk",
+    "com.bd",
+    "com.ng",
+    "github.io",
+    "appspot.com",
+    "herokuapp.com",
+    "vercel.app",
+    "netlify.app",
+    "pages.dev",
+    "workers.dev",
+    "web.app",
+    "firebaseapp.com",
+    "blogspot.com",
+    "azurewebsites.net",
+    "cloudfront.net",
+    "ngrok.io",
+    "ngrok-free.app",
+    "glitch.me",
+    "repl.co",
+    "000webhostapp.com",
+    "weebly.com",
+    "wixsite.com",
+    "duckdns.org",
+    "s3.amazonaws.com",
+    "r2.dev",
+    "onrender.com",
+    "fly.dev",
+    "trycloudflare.com"
+  ],
+  "hosting": [
+    "000webhostapp.com",
+    "weebly.com",
+    "wixsite.com",
+    "glitch.me",
+    "repl.co",
+    "ngrok.io",
+    "ngrok-free.app",
+    "duckdns.org",
+    "trycloudflare.com",
+    "pages.dev",
+    "workers.dev",
+    "netlify.app",
+    "vercel.app",
+    "web.app",
+    "firebaseapp.com",
+    "herokuapp.com",
+    "onrender.com",
+    "r2.dev",
+    "blogspot.com",
+    "github.io",
+    "fly.dev"
+  ],
+  "risky_tlds": [
+    "zip",
+    "mov",
+    "top",
+    "xyz",
+    "click",
+    "country",
+    "gq",
+    "tk",
+    "ml",
+    "cf",
+    "ga",
+    "work",
+    "loan",
+    "men",
+    "kim",
+    "rest",
+    "fit",
+    "cam",
+    "icu",
+    "monster",
+    "sbs",
+    "cfd",
+    "quest",
+    "buzz",
+    "support",
+    "live",
+    "shop",
+    "online",
+    "site",
+    "best",
+    "bond"
+  ],
+  "shorteners": [
+    "bit.ly",
+    "tinyurl.com",
+    "is.gd",
+    "cutt.ly",
+    "rb.gy",
+    "t.ly",
+    "shorturl.at",
+    "ow.ly",
+    "rebrand.ly",
+    "tiny.cc",
+    "s.id",
+    "v.gd"
+  ],
+  "blocked": [
+    "testsafebrowsing.appspot.com",
+    "malware.testing.google.test",
+    "phishing.testing.google.test",
+    "amtso.org/check-desktop-phishing-page"
+  ],
+  "dangerous_downloads": [
+    ".exe",
+    ".scr",
+    ".msi",
+    ".bat",
+    ".cmd",
+    ".ps1",
+    ".vbs",
+    ".vbe",
+    ".js",
+    ".jse",
+    ".wsf",
+    ".hta",
+    ".lnk",
+    ".jar",
+    ".iso",
+    ".img",
+    ".apk",
+    ".dll",
+    ".cpl",
+    ".appimage",
+    ".sh",
+    ".run",
+    ".one",
+    ".xll",
+    ".docm",
+    ".xlsm",
+    ".pptm"
+  ]
+}

@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives import serialization
 from securesystemslib.signer import CryptoSigner
 from tuf.api.metadata import Metadata, MetaFile, Root, Snapshot, TargetFile, Targets, Timestamp
 
-from shieldbot.definitions import DATA, Definitions
+from shieldbot.definitions import DATA, Definitions, make_delta
 
 
 def publish(directory, keys, pack, initialize=False):
@@ -55,13 +55,20 @@ def publish(directory, keys, pack, initialize=False):
         (metadata / (role + ".json")).write_bytes(encoded)
         return MetaFile.from_data(generation, encoded, ["sha256"])
 
-    target = TargetFile.from_data("pack.json", raw, ["sha256"])
+    files = {"pack.json": raw}
+    if not initialize:
+        delta, canonical = make_delta(previous, raw)
+        if Definitions(previous).version < version:
+            files["pack.json"] = raw = canonical
+            files[f"delta-{Definitions(previous).version}.json"] = delta
+    entries = {name: TargetFile.from_data(name, data, ["sha256"]) for name, data in files.items()}
     targets_meta = write("targets", Targets(version=generation, expires=now + timedelta(days=180),
-                                             targets={"pack.json": target}))
+                                             targets=entries))
     snap = write("snapshot", Snapshot(version=generation, expires=now + timedelta(days=90),
                                       meta={"targets.json": targets_meta}))
     write("timestamp", Timestamp(version=generation, expires=now + timedelta(days=30), snapshot_meta=snap))
-    (targets / "pack.json").write_bytes(raw)
+    for name, data in files.items():
+        (targets / name).write_bytes(data)
 
 
 if __name__ == "__main__":
