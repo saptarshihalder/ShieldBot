@@ -60,7 +60,7 @@ class HeuristicTests(Folder):
     def test_system_binaries_stay_clean(self):
         for path in ("/bin/sh", "/usr/bin/env", sys.executable):
             if os.path.exists(path):
-                self.assertEqual(Engine().scan_file(path).verdict, "clean", path)
+                self.assertEqual(Engine().scan_file(os.path.realpath(path)).verdict, "clean", path)
 
 
 class EngineTests(Folder):
