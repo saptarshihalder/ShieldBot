@@ -430,6 +430,10 @@ def main():
     if sys.platform not in {"linux", "win32"}:
         parser.error("the dashboard supports Windows and Linux")
     if not args.no_protection:
+        if not args.no_browser:
+            from .guard import detach_console
+
+            detach_console()
         serve(background=args.no_browser, default=args.path)
         return
     with DashboardServer(Dashboard(args.path.expanduser().absolute())) as server:

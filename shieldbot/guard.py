@@ -414,6 +414,13 @@ def harden_process():
         libc.prctl(4, 0, 0, 0, 0)
 
 
+def detach_console():
+    if os.name == "nt" and getattr(sys, "frozen", False):
+        import ctypes
+
+        ctypes.windll.kernel32.FreeConsole()
+
+
 def launcher():
     if getattr(sys, "frozen", False):
         return [sys.executable]
@@ -507,5 +514,7 @@ def main():
     args = parser.parse_args()
     if sys.platform not in ("linux", "win32"):
         parser.error("protection supports Windows and Linux")
+    if args.background:
+        detach_console()
     serve(background=args.background or args.no_browser,
           sentinel=None if args.no_sentinel else (args.sentinel or 0))
