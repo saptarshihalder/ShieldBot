@@ -320,15 +320,40 @@ def _lnk_checks(data, result):
             result.add("shortcut_downloads_or_decodes", 30)
 
 
+_PDF_NAME = re.compile(rb"/[A-Za-z0-9#]{2,40}")
+_PDF_ESCAPE = re.compile(rb"#([0-9A-Fa-f]{2})")
+_PDF_EMBEDDED_PROGRAM = re.compile(
+    rb"(?i)/(?:UF|F)\s*\([^)]{0,200}\.(?:exe|scr|com|bat|cmd|js|jse|vbs|vbe|hta|ps1|msi|lnk|apk|jar|dll)\)")
+
+
+def _pdf_names(head):
+    names = set()
+    hidden = False
+    for match in _PDF_NAME.finditer(head):
+        token = match.group()
+        if b"#" in token:
+            decoded = _PDF_ESCAPE.sub(lambda m: bytes([int(m.group(1), 16)]), token)
+            if decoded != token and decoded[1:] in (b"JavaScript", b"JS", b"Launch", b"OpenAction", b"AA", b"EmbeddedFile"):
+                hidden = True
+            token = decoded
+        names.add(token[1:])
+    return names, hidden
+
+
 def _pdf_checks(data, result):
     head = data[:4 * 1024 * 1024]
-    actions = sum(1 for token in (b"/JavaScript", b"/JS", b"/OpenAction", b"/Launch", b"/EmbeddedFile") if token in head)
-    if b"/Launch" in head:
+    names, hidden = _pdf_names(head)
+    script = b"JavaScript" in names or b"JS" in names
+    if b"Launch" in names:
         result.add("pdf_launch_action", 45)
-    if b"/OpenAction" in head and (b"/JavaScript" in head or b"/JS" in head):
-        result.add("pdf_auto_javascript", 35)
-    elif actions >= 3:
-        result.add("pdf_active_content", 15)
+    if _PDF_EMBEDDED_PROGRAM.search(head):
+        result.add("pdf_embedded_program", 45)
+    if hidden:
+        result.add("pdf_obfuscated_names", 35)
+    if script and (b"OpenAction" in names or b"AA" in names):
+        result.add("pdf_auto_javascript", 25)
+    elif script:
+        result.add("pdf_javascript", 10)
 
 
 _PRINTABLE = bytes(range(32, 127)) + b"\t\n\r"
