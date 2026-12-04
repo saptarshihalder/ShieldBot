@@ -5,8 +5,8 @@
 Use Ubuntu 24.04 or another systemd-based distribution with Linux fanotify execution permission support. Start in a disposable VM when validating the package.
 
 ```bash
-packaging/deb/build.sh shieldbot_0.6.0_all.deb
-sudo apt install ./shieldbot_0.6.0_all.deb
+packaging/deb/build.sh shieldbot_0.7.0_all.deb
+sudo apt install ./shieldbot_0.7.0_all.deb
 sudo systemctl status shieldbot
 sudo journalctl -u shieldbot -b
 ```
@@ -21,7 +21,7 @@ The optional vault CLI accepts `SHIELDBOT_VAULT_KEY` or an operator-owned privat
 
 ## Ubuntu VM smoke test
 
-On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.6.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, checks for a signature-block receipt and an enrolled-decoy alert, then switches the disposable VM into shadow mode to check the allow and would-block paths. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
+On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.7.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, checks for a signature-block receipt and an enrolled-decoy alert, then switches the disposable VM into shadow mode to check the allow and would-block paths. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
 
 ## Measurement and operations
 

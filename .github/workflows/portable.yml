@@ -9,6 +9,7 @@ on:
       - "shieldbot/**"
       - "packaging/portable/**"
       - "android/**"
+      - "browser-extension/**"
       - ".github/workflows/portable.yml"
 
 permissions:
@@ -63,16 +64,50 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < <(yes) >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           "$RUNNER_TEMP/gradle-8.11.1/bin/gradle" --project-dir android --no-daemon assembleRelease
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk ShieldBot-Android-unsigned.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ShieldBot-Android-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          if [ -n "$KEYSTORE" ]; then
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          else
+            KEY_ALIAS=shieldbot
+            KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -alias "$KEY_ALIAS" -keyalg RSA -keysize 3072 \
+              -validity 9000 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=ShieldBot build" -noprompt
+          fi
+          export KEYSTORE_PASSWORD
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out ShieldBot-Android.apk "$RUNNER_TEMP/aligned.apk"
+          rm -f "$RUNNER_TEMP/release.jks"
+          "$tools/apksigner" verify --print-certs ShieldBot-Android.apk
+          "$tools/aapt" dump badging ShieldBot-Android.apk
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ShieldBot-Android-unsigned.apk
-          path: ShieldBot-Android-unsigned.apk
+          name: ShieldBot-Android.apk
+          path: ShieldBot-Android.apk
+          if-no-files-found: error
+
+  extension:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          cmp browser-extension/brands.json shieldbot/data/brands.json
+          node --test browser-extension/phishing.test.mjs
+          cd browser-extension
+          zip -X -r ../ShieldBot-browser-extension.zip . -x 'phishing.test.mjs'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ShieldBot-browser-extension.zip
+          path: ShieldBot-browser-extension.zip
+          if-no-files-found: error
 
   publish:
     if: startsWith(github.ref, 'refs/tags/portable-v')
-    needs: [desktop, android]
+    needs: [desktop, android, extension]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -88,5 +123,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "ShieldBot ${GITHUB_REF_NAME#portable-v} desktop and Android apps" \
-            --notes "Download the standalone Windows EXE, Ubuntu 24.04 x64 launcher, or sideloadable Android APK. See the repository's installation guide for full scan coverage." \
-            ShieldBot.exe ShieldBot-linux-x64 ShieldBot-Android-unsigned.apk
+            --notes "Windows EXE, Ubuntu 24.04 x64 launcher, Android APK and the browser extension for Chrome, Edge, Brave and Firefox. Start the desktop app once and it keeps protecting the device after every sign-in. See docs/install-apps.md." \
+            ShieldBot.exe ShieldBot-linux-x64 ShieldBot-Android.apk ShieldBot-browser-extension.zip
