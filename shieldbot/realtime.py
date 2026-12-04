@@ -17,8 +17,8 @@ from pathlib import Path
 from . import definitions
 from .intake import ContentReview, ExecutableReview, ReleaseFolder, is_link
 from .policy import binary_identity
-from .preexec import PreExecutionGate, YaraX, read_digests, read_snapshot
-from .scan import ArchiveBudget, FileScan
+from .preexec import LargeSnapshot, PreExecutionGate, YaraX, read_digests, read_snapshot
+from .scan import FileScan
 from .windows import AmsiScanner, directory_guard, open_snapshot
 
 
@@ -89,7 +89,7 @@ class WatchedTree:
         except (OSError, ValueError) as error:
             emit(dict(type="incomplete", path=str(directory), reason=str(error)))
 
-    def snapshot(self, path):
+    def snapshot(self, path, *, stream_large=False):
         parts = path.relative_to(self.root).parts
         if not parts or ".." in parts or len(parts) > 64:
             raise ValueError("file lies outside watch scope")
@@ -100,7 +100,7 @@ class WatchedTree:
                 info = os.fstat(source.fileno())
                 if is_link(info) or info.st_dev != self.info.st_dev:
                     raise ValueError("reparse point or separate filesystem")
-                return read_snapshot(source, allow_empty=True)
+                return read_snapshot(source, allow_empty=True, stream_large=stream_large)
         with self.directory(path.parent) as directory:
             fd = os.open(parts[-1], os.O_PATH | os.O_NOFOLLOW, dir_fd=directory)
             try:
@@ -108,7 +108,7 @@ class WatchedTree:
                 if not stat.S_ISREG(info.st_mode) or info.st_dev != self.info.st_dev:
                     raise ValueError("expected a regular file on the watched filesystem")
                 with open(f"/proc/self/fd/{fd}", "rb") as source:
-                    return read_snapshot(source, allow_empty=True)
+                    return read_snapshot(source, allow_empty=True, stream_large=stream_large)
             finally:
                 os.close(fd)
 
@@ -125,7 +125,7 @@ class Inspector:
 
     def check(self, path, *, reconcile=False):
         try:
-            content = self.tree.snapshot(path)
+            content = self.tree.snapshot(path, stream_large=True)
         except FileNotFoundError:
             self.recent.pop(path, None)
             return False
@@ -134,7 +134,8 @@ class Inspector:
             self.emit(dict(type="incomplete", path=str(path), reason=str(error)))
             return True
         try:
-            digest = binary_identity(content)
+            large = isinstance(content, LargeSnapshot)
+            digest = content.digest if large else binary_identity(content)
             prior = self.recent.get(path)
             if not reconcile and prior and prior[0] == digest and prior[2] == self.gate.pack.version:
                 return
@@ -147,7 +148,7 @@ class Inspector:
                 self.emit(record)
 
             scan = FileScan(self.gate, report, self.reviews)
-            scan.inspect(content, str(path), (), ArchiveBudget())
+            scan.snapshot(content, str(path))
             totals = scan.totals
             result = {"type": "inspected", "path": str(path), "sha256": digest,
                       "definition_version": self.gate.pack.version, "matches": totals.matches, "incomplete": totals.incomplete,
@@ -156,11 +157,12 @@ class Inspector:
                 result["previous_definition_version"] = prior[2]
             if self.release:
                 result["release"] = "held"
-                if not (totals.matches or totals.incomplete or reviews):
+                if not (totals.matches or totals.incomplete or reviews or large):
                     result["release"] = self.release.publish(path.name, content)
             self.emit(result)
             if not totals.incomplete:
-                self.recent[path] = (digest, definitions.file_format(content), self.gate.pack.version)
+                self.recent[path] = (digest, definitions.file_format(content.head if large else content),
+                                     self.gate.pack.version)
                 self.recent.move_to_end(path)
                 if len(self.recent) > 2048:
                     self.recent.popitem(last=False)

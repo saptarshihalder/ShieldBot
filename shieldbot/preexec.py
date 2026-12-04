@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import stat
@@ -48,9 +49,34 @@ def read_executable(path: Path) -> bytes:
         return read_snapshot(source, allow_empty=False)
 
 
-def read_snapshot(source, *, allow_empty: bool) -> bytes:
+@dataclass(frozen=True)
+class LargeSnapshot:
+    digest: str
+    head: bytes
+    size: int
+
+
+def stream_snapshot(source, initial) -> LargeSnapshot:
+    digest = hashlib.sha256()
+    head = bytearray()
+    total = 0
+    while chunk := source.read(1024 * 1024):
+        digest.update(chunk)
+        total += len(chunk)
+        if len(head) < MAX_EXECUTABLE_BYTES:
+            head += chunk[:MAX_EXECUTABLE_BYTES - len(head)]
+    final = os.fstat(source.fileno())
+    if (total != initial.st_size or final.st_size != initial.st_size
+            or final.st_mtime_ns != initial.st_mtime_ns):
+        raise ValueError("file changed while it was read")
+    return LargeSnapshot(digest.hexdigest(), bytes(head), total)
+
+
+def read_snapshot(source, *, allow_empty: bool, stream_large: bool = False):
     initial = os.fstat(source.fileno())
     minimum = 0 if allow_empty else 1
+    if stream_large and stat.S_ISREG(initial.st_mode) and initial.st_size > MAX_EXECUTABLE_BYTES:
+        return stream_snapshot(source, initial)
     if not stat.S_ISREG(initial.st_mode) or not minimum <= initial.st_size <= MAX_EXECUTABLE_BYTES:
         raise ValueError("expected a regular file within the size limit")
     content = source.read(initial.st_size + 1)
@@ -93,10 +119,11 @@ class PreExecutionGate:
             raise ValueError("invalid executable snapshot")
         return self.inspect_file(executable, trusted=trusted)
 
-    def inspect_file(self, executable: bytes, *, trusted: frozenset[str] = frozenset()) -> ScanReceipt:
+    def inspect_file(self, executable: bytes, *, trusted: frozenset[str] = frozenset(),
+                     digest: str | None = None) -> ScanReceipt:
         if type(executable) is not bytes or len(executable) > MAX_EXECUTABLE_BYTES:
             raise ValueError("invalid file snapshot")
-        digest = binary_identity(executable)
+        digest = digest or binary_identity(executable)
         pack = self.pack
         evidence = pack.match(executable, digest)
         if evidence:
