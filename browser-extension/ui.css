@@ -1,0 +1,26 @@
+:root { color-scheme: dark; --red: #ff3b30; --ink: #f4f4f4; --muted: #8d8d8d; --line: #262626; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #000; color: var(--ink); font: 14px/1.5 system-ui, sans-serif;
+  background-image: radial-gradient(#ffffff12 1px, transparent 1px); background-size: 10px 10px; }
+.tag { font: 600 11px/1 ui-monospace, monospace; letter-spacing: .18em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.led { width: 8px; height: 8px; border-radius: 50%; background: #444; }
+.led.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
+.led.green { background: #fff; box-shadow: 0 0 10px #fff8; }
+.led.amber { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
+.dots { font: 700 44px/1 ui-monospace, monospace; letter-spacing: .12em; margin: 14px 0 8px; }
+.mono { font: 12px/1.4 ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; }
+ul { padding-left: 18px; color: #c9c9c9; }
+button { border-radius: 999px; padding: 10px 16px; font: 600 12px ui-monospace, monospace; letter-spacing: .1em;
+  text-transform: uppercase; cursor: pointer; border: 1px solid #3a3a3a; background: transparent; color: var(--ink); }
+button.primary { background: #fff; color: #000; border-color: #fff; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.popup { width: 340px; padding: 18px; }
+.popup form { display: flex; gap: 8px; margin: 14px 0 6px; }
+.popup input[type=url] { flex: 1; min-width: 0; background: #0d0d0d; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--ink); padding: 9px 14px; font: 12px ui-monospace, monospace; }
+.switch { display: flex; gap: 10px; align-items: center; margin-top: 10px; font: 12px ui-monospace, monospace; letter-spacing: .06em; }
+.switch input { accent-color: var(--red); }
+footer { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.warning { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.warning .panel { width: min(620px, 100%); background: #080808; border: 1px solid var(--line); border-radius: 28px; padding: 34px; }
+.warning .dots { color: var(--red); font-size: clamp(44px, 10vw, 84px); }

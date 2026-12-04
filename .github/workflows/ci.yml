@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - run: node --test cloudflare-worker/worker.test.mjs
+      - run: node --test cloudflare-worker/worker.test.mjs browser-extension/phishing.test.mjs
 
   model-smoke:
     runs-on: ubuntu-24.04
