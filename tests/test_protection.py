@@ -10,7 +10,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from shieldbot import definitions, heuristics
+from shieldbot import definitions, heuristics, procutil
 from shieldbot.backup import BackupStore
 from shieldbot.definition_update import activate, latency, rollback
 from shieldbot.engine import Engine
@@ -194,8 +194,25 @@ class RansomwareTests(Folder):
     def test_canary_triggers_alone(self):
         shield, _ = self.build()
         canary, _ = plant_canaries(self.root / "a")
+        self.assertIsNone(shield.event("added", canary))
         canary.write_bytes(os.urandom(4096))
         self.assertIsNotNone(shield.event("modified", canary))
+
+
+@unittest.skipUnless(sys.platform == "linux", "uses Linux process inspection")
+class ProcessGateTests(unittest.TestCase):
+    def test_shell_children_are_not_paused(self):
+        shell = subprocess.Popen(["sh", "-c", "sleep 30; true"])
+        self.addCleanup(shell.kill)
+        child = None
+        deadline = time.monotonic() + 5
+        while child is None and time.monotonic() < deadline:
+            child = next((pid for pid in procutil.pids() if procutil.parent(pid) == shell.pid), None)
+            time.sleep(0.02)
+        self.assertIsNotNone(child)
+        self.assertFalse(procutil.pausable(child))
+        self.assertTrue(procutil.pausable(shell.pid))
+        os.kill(child, 9)
 
 
 class UpdateTests(Folder):
