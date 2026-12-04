@@ -87,6 +87,7 @@ public final class MainActivity extends Activity {
     private String subject;
     private String pendingLink;
     private boolean busy;
+    private boolean showGaps;
     private Scanner active;
     private String scanState = "READY";
     private FrameLayout root;
@@ -613,53 +614,124 @@ public final class MainActivity extends Activity {
         if (scanResults == null) return;
         scanResults.removeAllViews();
         if (findings.isEmpty()) {
-            scanResults.addView(empty("NOTHING FOUND", "Threats, suspicious files and anything that could not be fully read appear here."));
+            scanResults.addView(empty(busy ? "SCANNING" : "NOTHING FOUND", "Threats and suspicious files appear here."));
             return;
         }
+        List<Finding> gaps = new ArrayList<>();
         int shown = 0;
         for (Finding finding : findings) {
-            if (shown++ >= 150) break;
-            Scanner.Verdict verdict = finding.verdict;
-            int level = verdict.level();
-            boolean gap = "incomplete".equals(verdict.kind);
-            int color = gap ? MUTED : level == 2 ? RED : AMBER;
-            String title = gap ? "NOT FULLY READ" : level == 2 ? "THREAT" : "SUSPICIOUS";
-            LinearLayout card = card(level == 2 && !gap);
-            card.addView(mono(title, 11, color, true));
-            card.addView(mono(finding.path, 11, WHITE, false));
-            TextView why = sans(gap ? String.join(" · ", verdict.reasons) : verdict.explain(), 13, MUTED);
-            why.setPadding(0, dp(6), 0, 0);
-            card.addView(why);
-            File file = new File(finding.path);
-            if (!gap && file.isFile()) {
-                LinearLayout actions = new LinearLayout(this);
-                actions.setPadding(0, dp(10), 0, 0);
-                actions.addView(small("QUARANTINE", "red", view -> worker.submit(() -> {
-                    try {
-                        Vault.get(this).isolate(file, verdict);
-                        toast("Moved to the vault.");
-                        runOnUiThread(() -> {
-                            findings.remove(finding);
-                            renderFindings();
-                        });
-                    } catch (Exception error) {
-                        toast(error.getMessage());
-                    }
-                })));
-                actions.addView(small("ALLOW", "ghost", view -> {
-                    try {
-                        Definitions.get(this).allow(verdict.sha256, "Allowed " + file.getName());
-                        Journal.get(this).record("allowed", "path", finding.path, "sha256", verdict.sha256);
+            if ("incomplete".equals(finding.verdict.kind)) {
+                gaps.add(finding);
+                continue;
+            }
+            if (shown++ >= 150) continue;
+            scanResults.addView(findingCard(finding));
+        }
+        if (shown == 0) scanResults.addView(empty(busy ? "NO THREATS YET" : "NO THREATS", "Nothing dangerous or suspicious was found."));
+        if (!gaps.isEmpty()) scanResults.addView(gapCard(gaps));
+    }
+
+    private View findingCard(Finding finding) {
+        Scanner.Verdict verdict = finding.verdict;
+        boolean threat = verdict.level() == 2;
+        LinearLayout card = card(threat);
+        card.addView(mono(threat ? "THREAT" : "SUSPICIOUS", 11, threat ? RED : AMBER, true));
+        card.addView(fileName(finding.path));
+        card.addView(folder(finding.path));
+        TextView why = sans(verdict.explain(), 13, 0xFFCFCFCF);
+        why.setPadding(0, dp(8), 0, 0);
+        card.addView(why);
+        if (!threat) {
+            TextView hint = sans("Suspicious means it does something unusual for its type. Quarantine it unless you know where it came from.", 12, MUTED);
+            hint.setPadding(0, dp(4), 0, 0);
+            card.addView(hint);
+        }
+        File file = new File(finding.path);
+        if (file.isFile()) {
+            LinearLayout actions = new LinearLayout(this);
+            actions.setPadding(0, dp(12), 0, 0);
+            actions.addView(small("QUARANTINE", "red", view -> worker.submit(() -> {
+                try {
+                    Vault.get(this).isolate(file, verdict);
+                    toast("Moved to the vault.");
+                    runOnUiThread(() -> {
                         findings.remove(finding);
                         renderFindings();
-                    } catch (Exception error) {
-                        toast(error.getMessage());
-                    }
-                }));
-                card.addView(actions);
-            }
-            scanResults.addView(card);
+                    });
+                } catch (Exception error) {
+                    toast(error.getMessage());
+                }
+            })));
+            actions.addView(small("ALLOW", "ghost", view -> {
+                try {
+                    Definitions.get(this).allow(verdict.sha256, "Allowed " + file.getName());
+                    Journal.get(this).record("allowed", "path", finding.path, "sha256", verdict.sha256);
+                    findings.remove(finding);
+                    renderFindings();
+                } catch (Exception error) {
+                    toast(error.getMessage());
+                }
+            }));
+            card.addView(actions);
         }
+        return card;
+    }
+
+    private View gapCard(List<Finding> gaps) {
+        LinearLayout card = card(false);
+        card.addView(mono("PARTLY CHECKED · " + gaps.size() + (gaps.size() == 1 ? " FILE" : " FILES"), 11, WHITE, true));
+        TextView explain = sans("These are not threats. Each file was still checked as a whole against known threats; ShieldBot just could not open everything inside it, for example a password-protected or very large archive.", 13, MUTED);
+        explain.setPadding(0, dp(6), 0, 0);
+        card.addView(explain);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setVisibility(showGaps ? View.VISIBLE : View.GONE);
+        int count = 0;
+        for (Finding gap : gaps) {
+            if (count++ >= 100) break;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(0, dp(12), 0, 0);
+            row.addView(fileName(gap.path));
+            row.addView(folder(gap.path));
+            TextView reason = sans(String.join(" · ", gap.verdict.reasons), 12, MUTED);
+            reason.setPadding(0, dp(2), 0, 0);
+            row.addView(reason);
+            list.addView(row);
+        }
+        TextView toggle = small(showGaps ? "HIDE" : "SHOW FILES", "ghost", null);
+        toggle.setOnClickListener(view -> {
+            showGaps = !showGaps;
+            list.setVisibility(showGaps ? View.VISIBLE : View.GONE);
+            toggle.setText(showGaps ? "HIDE" : "SHOW FILES");
+        });
+        LinearLayout actions = new LinearLayout(this);
+        actions.setPadding(0, dp(12), 0, 0);
+        actions.addView(toggle);
+        card.addView(actions);
+        card.addView(list);
+        return card;
+    }
+
+    private TextView fileName(String path) {
+        String name = path.contains(" › ") ? path.substring(path.lastIndexOf('/', path.indexOf(" › ")) + 1) : new File(path).getName();
+        TextView text = sans(name, 15, WHITE);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setPadding(0, dp(6), 0, dp(2));
+        return text;
+    }
+
+    private TextView folder(String path) {
+        String base = path.contains(" › ") ? path.substring(0, path.indexOf(" › ")) : path;
+        File parent = new File(base).getParentFile();
+        String where = parent == null ? base : parent.getPath();
+        String storage = Environment.getExternalStorageDirectory().getPath();
+        if (where.startsWith(storage)) where = "Phone" + where.substring(storage.length());
+        TextView text = mono(where, 10, MUTED, false);
+        text.setLetterSpacing(0.04f);
+        text.setSingleLine(true);
+        text.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        return text;
     }
 
     private void buildApps() {
@@ -770,7 +842,7 @@ public final class MainActivity extends Activity {
             titleParams.topMargin = dp(8);
             titleParams.bottomMargin = dp(6);
             card.addView(title, titleParams);
-            card.addView(mono(item.optString("path"), 10, MUTED, false));
+            card.addView(folder(item.optString("path")));
             String signature = item.optString("signature", "");
             JSONArray reasons = item.optJSONArray("reasons");
             StringBuilder why = new StringBuilder();

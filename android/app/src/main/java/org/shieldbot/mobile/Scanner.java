@@ -18,6 +18,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -25,7 +27,12 @@ import java.util.zip.ZipInputStream;
 final class Scanner {
     static final int MALICIOUS = 80;
     static final int SUSPICIOUS = 45;
-    private static final int HEAD = 64 * 1024;
+    private static final int HEAD = 256 * 1024;
+    private static final Pattern PDF_NAME = Pattern.compile("/[A-Za-z0-9#]{2,40}");
+    private static final Pattern PDF_ESCAPE = Pattern.compile("#([0-9A-Fa-f]{2})");
+    private static final Pattern PDF_EMBEDDED_PROGRAM = Pattern.compile(
+        "(?i)/(?:UF|F)\\s*\\([^)]{0,200}\\.(?:exe|scr|com|bat|cmd|js|jse|vbs|vbe|hta|ps1|msi|lnk|apk|jar|dll)\\)");
+    private static final Set<String> PDF_ACTIVE = new HashSet<>(Arrays.asList("JavaScript", "JS", "Launch", "OpenAction", "AA", "EmbeddedFile"));
     private static final long ARCHIVE_LIMIT = 32L * 1024 * 1024;
     private static final Set<String> DOCUMENTS = new HashSet<>(Arrays.asList(
         "jpg", "jpeg", "png", "gif", "webp", "heic", "mp4", "mkv", "mov", "3gp", "mp3", "m4a", "opus", "ogg",
@@ -113,6 +120,7 @@ final class Scanner {
         files++;
         Budget budget = new Budget();
         budget.backing = backing;
+        if (backing != null) budget.expanded = Math.max(budget.expanded, backing.length() * 4);
         Verdict verdict = inspect(path, source, 0, budget);
         if (allowed(verdict.sha256)) {
             verdict.score = 0;
@@ -151,7 +159,7 @@ final class Scanner {
             size += count;
             if (depth > 0) {
                 budget.expanded -= count;
-                if (budget.expanded < 0) throw new IOException("archive expands too much");
+                if (budget.expanded < 0) throw new BudgetExceeded();
             }
             if (archive != null) {
                 if (size <= ARCHIVE_LIMIT) {
@@ -171,7 +179,7 @@ final class Scanner {
         verdict.kind = kind(top);
         verdict.signature = definitions.match(verdict.sha256);
         analyze(verdict, name, top);
-        if (archiveDropped) budget.note = "archive larger than " + (ARCHIVE_LIMIT >> 20) + " MiB was hashed but not unpacked";
+        if (archiveDropped) budget.note = "Archive over " + (ARCHIVE_LIMIT >> 20) + " MiB opened through the file picker was checked as a whole but not unpacked";
         if (archive != null) {
             byte[] data = archive.toByteArray();
             archive = null;
@@ -227,7 +235,7 @@ final class Scanner {
 
     private void unpack(Verdict verdict, String name, Opener opener, int depth, Budget budget) {
         if (depth >= 3) {
-            budget.note = "archive nesting limit";
+            budget.note = "Archives are nested too deeply to open all of them";
             return;
         }
         boolean android = false;
@@ -238,12 +246,19 @@ final class Scanner {
             while ((entry = zip.next()) != null) {
                 checkCancelled();
                 if (--budget.entries < 0) {
-                    budget.note = "archive has too many entries";
+                    budget.note = "Holds more than 4,096 files; the rest were not opened";
                     break;
                 }
                 if (entry.isDirectory()) continue;
                 String member = entry.getName();
                 String lower = member.toLowerCase(Locale.ROOT);
+                long packed = entry.getCompressedSize();
+                long unpacked = entry.getSize();
+                if (packed > 0 && unpacked > 64L * 1024 * 1024 && unpacked / packed > 200) {
+                    budget.note = "Contains a file that inflates over 200 times its size, skipped as a possible zip bomb";
+                    verdict.reasons.add("Possible zip bomb");
+                    continue;
+                }
                 if (lower.equals("androidmanifest.xml") || lower.equals("classes.dex")) android = true;
                 if (lower.endsWith(".apk")) apkInside = true;
                 if (lower.endsWith("vbaproject.bin")) macro = true;
@@ -262,8 +277,10 @@ final class Scanner {
                 }
                 zip.done(content);
             }
+        } catch (BudgetExceeded error) {
+            budget.note = "Too large to unpack completely; the whole file was still checked against known threats";
         } catch (IOException | IllegalArgumentException error) {
-            budget.note = error.getMessage() == null ? "archive could not be fully read" : error.getMessage();
+            budget.note = "Part of this archive could not be read, usually because it is password-protected or damaged";
         }
         if (android) {
             verdict.kind = "android app";
@@ -285,12 +302,7 @@ final class Scanner {
         }
         boolean program = verdict.kind.equals("windows program") || verdict.kind.equals("linux program") || verdict.kind.equals("dex code");
         if (program && DOCUMENTS.contains(ext)) add(verdict, 60, "Program disguised as ." + ext);
-        if (verdict.kind.equals("pdf")) {
-            String text = new String(head, StandardCharsets.ISO_8859_1);
-            boolean script = text.contains("/JavaScript") || text.contains("/JS");
-            if (text.contains("/Launch")) add(verdict, 60, "PDF that launches programs");
-            if (script && (text.contains("/OpenAction") || text.contains("/AA"))) add(verdict, 45, "PDF runs script when opened");
-        }
+        if (verdict.kind.equals("pdf")) pdf(verdict, new String(head, StandardCharsets.ISO_8859_1));
         if (verdict.kind.equals("script")) {
             String text = new String(head, StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
             if ((text.contains("curl ") || text.contains("wget ")) && (text.contains("| sh") || text.contains("|sh") || text.contains("| bash"))) {
@@ -299,6 +311,31 @@ final class Scanner {
             if (text.contains("pm install") || text.contains("pm grant")) add(verdict, 20, "Installs apps or grants permissions");
             if (text.contains("su -c") || text.contains("/system/xbin/su")) add(verdict, 20, "Requests root access");
         }
+    }
+
+    private static void pdf(Verdict verdict, String text) {
+        Set<String> names = new HashSet<>();
+        boolean hidden = false;
+        Matcher matcher = PDF_NAME.matcher(text);
+        while (matcher.find()) {
+            String token = matcher.group().substring(1);
+            if (token.indexOf('#') >= 0) {
+                StringBuffer decoded = new StringBuffer();
+                Matcher escape = PDF_ESCAPE.matcher(token);
+                while (escape.find()) escape.appendReplacement(decoded, Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(escape.group(1), 16))));
+                escape.appendTail(decoded);
+                String plain = decoded.toString();
+                if (!plain.equals(token) && PDF_ACTIVE.contains(plain)) hidden = true;
+                token = plain;
+            }
+            names.add(token);
+        }
+        boolean script = names.contains("JavaScript") || names.contains("JS");
+        if (names.contains("Launch")) add(verdict, 45, "PDF that launches programs");
+        if (PDF_EMBEDDED_PROGRAM.matcher(text).find()) add(verdict, 45, "PDF carries a program inside");
+        if (hidden) add(verdict, 35, "PDF hides its commands");
+        if (script && (names.contains("OpenAction") || names.contains("AA"))) add(verdict, 25, "PDF runs script when opened");
+        else if (script) add(verdict, 10, "PDF contains script");
     }
 
     private static void add(Verdict verdict, int weight, String reason) {
@@ -344,8 +381,11 @@ final class Scanner {
         return hex.toString();
     }
 
+    private static final class BudgetExceeded extends IOException {
+    }
+
     private static final class Budget {
-        long expanded = 256L * 1024 * 1024;
+        long expanded = 512L * 1024 * 1024;
         int entries = 4096;
         String note;
         File backing;

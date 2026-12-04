@@ -57,6 +57,14 @@ class HeuristicTests(Folder):
             archive.writestr("word/vbaProject.bin", b"Attribute VB_Name\0Sub AutoOpen()\0Shell(\"powershell -w hidden\")")
         self.assertEqual(heuristics.analyze("invoice.docm", buffer.getvalue()).verdict, "suspicious")
 
+    def test_pdf_forms_are_not_flagged(self):
+        form = b"%PDF-1.7\n1 0 obj<</OpenAction 5 0 R/AcroForm<</Fields[]>>>>endobj 5 0 obj<</S/JavaScript/JS(calc())>>endobj"
+        self.assertEqual(heuristics.analyze("receipt.pdf", form).verdict, "clean")
+        hidden = b"%PDF-1.4\n1 0 obj<</OpenAction<</S/J#61vaScript/JS(app.alert(1))>>>>endobj"
+        self.assertEqual(heuristics.analyze("receipt.pdf", hidden).verdict, "suspicious")
+        dropper = b"%PDF-1.4\n1 0 obj<</OpenAction<</S/Launch/F(cmd.exe)>>>>endobj"
+        self.assertEqual(heuristics.analyze("receipt.pdf", dropper).verdict, "malicious")
+
     def test_system_binaries_stay_clean(self):
         for path in ("/bin/sh", "/usr/bin/env", sys.executable):
             if os.path.exists(path):
