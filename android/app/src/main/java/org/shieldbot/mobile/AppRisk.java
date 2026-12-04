@@ -1,5 +1,7 @@
 package org.shieldbot.mobile;
 
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.InstallSourceInfo;
@@ -7,6 +9,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.provider.Settings;
 import android.provider.Telephony;
 
 import java.io.FileInputStream;
@@ -26,6 +29,11 @@ final class AppRisk {
         "com.android.vending", "com.google.android.packageinstaller", "com.sec.android.app.samsungapps",
         "com.huawei.appmarket", "com.xiaomi.market", "com.heytap.market", "com.oppo.market", "com.bbk.appstore",
         "com.amazon.venezia", "org.fdroid.fdroid", "com.aurora.store", "com.oneplus.market", "com.transsion.appstore"));
+    private static final Set<String> SIDELOADERS = new HashSet<>(Arrays.asList(
+        "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web", "com.android.chrome",
+        "org.mozilla.firefox", "com.brave.browser", "com.microsoft.emmx", "com.opera.browser", "com.UCMobile.intl",
+        "com.sec.android.app.sbrowser", "com.google.android.apps.nbu.files", "com.android.documentsui", "com.mi.android.globalFileexplorer",
+        "com.sec.android.app.myfiles", "com.android.bluetooth", "com.lenovo.anyshare.gps", "com.discord", "com.facebook.orca"));
     private static final int FLAGS = PackageManager.GET_PERMISSIONS | PackageManager.GET_SERVICES | PackageManager.GET_RECEIVERS;
 
     static final class Report {
@@ -34,6 +42,8 @@ final class AppRisk {
         String installer;
         String sha256;
         String signature;
+        String version;
+        boolean trusted;
         int score;
         long updated;
         final List<String> reasons = new ArrayList<>();
@@ -58,22 +68,35 @@ final class AppRisk {
         PackageInfo info = Build.VERSION.SDK_INT >= 33
             ? packages.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(FLAGS))
             : packages.getPackageInfo(packageName, FLAGS);
-        Report report = evaluate(info, true);
+        Report report = new Report();
+        report.packageName = info.packageName;
+        report.updated = info.lastUpdateTime;
+        report.version = info.lastUpdateTime + ":" + info.versionName;
+        report.label = info.applicationInfo == null ? packageName : String.valueOf(info.applicationInfo.loadLabel(packages));
         report.installer = installer(packageName);
-        if (info.applicationInfo != null && (info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0) {
-            if (report.installer == null || !STORES.contains(report.installer)) {
-                add(report, report.installer == null ? 15 : 10,
-                    report.installer == null ? "Installed outside an app store" : "Installed by " + labelOf(report.installer));
-            }
-        }
+        boolean system = info.applicationInfo != null && (info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+        report.trusted = system || (report.installer != null && STORES.contains(report.installer));
         if (info.applicationInfo != null) {
             report.sha256 = hash(info.applicationInfo.sourceDir);
             report.signature = definitions.match(report.sha256);
-            if (definitions.isAllowed(report.sha256)) {
-                report.score = 0;
-                report.reasons.clear();
-                report.reasons.add("You allowed this app");
-            }
+        }
+        if (report.trusted) return report;
+        Access access = installedAccess(info);
+        score(report, access, true);
+        if (report.installer == null) {
+            add(report, 15, "Installed from an APK file, not an app store");
+        } else if (SIDELOADERS.contains(report.installer)) {
+            add(report, 20, "Installed from a file opened in " + labelOf(report.installer));
+        } else {
+            add(report, 10, "Installed by " + labelOf(report.installer));
+        }
+        if (report.score <= 20) {
+            report.score = 0;
+            report.reasons.clear();
+        }
+        if (definitions.isAllowed(report.sha256)) {
+            report.score = 0;
+            report.reasons.clear();
         }
         return report;
     }
@@ -87,51 +110,100 @@ final class AppRisk {
             info.applicationInfo.sourceDir = path;
             info.applicationInfo.publicSourceDir = path;
         }
-        return evaluate(info, false);
-    }
-
-    private Report evaluate(PackageInfo info, boolean installed) {
         Report report = new Report();
         report.packageName = info.packageName;
-        report.updated = info.lastUpdateTime;
         report.label = info.applicationInfo == null ? info.packageName : String.valueOf(info.applicationInfo.loadLabel(packages));
+        score(report, declaredAccess(info), false);
+        return report;
+    }
+
+    private static final class Access {
+        boolean accessibility;
+        boolean accessibilityOn;
+        boolean listener;
+        boolean listenerOn;
+        boolean admin;
+        boolean adminOn;
+        boolean overlay;
+        boolean sms;
+        boolean internet;
+        boolean installs;
+        boolean calls;
+        boolean hidden;
+    }
+
+    private Access declaredAccess(PackageInfo info) {
+        Access access = new Access();
         Set<String> requested = new HashSet<>();
         if (info.requestedPermissions != null) requested.addAll(Arrays.asList(info.requestedPermissions));
-        boolean accessibility = false;
-        boolean listener = false;
         if (info.services != null) {
             for (ServiceInfo service : info.services) {
-                if ("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(service.permission)) accessibility = true;
-                if ("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE".equals(service.permission)) listener = true;
+                if ("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(service.permission)) access.accessibility = true;
+                if ("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE".equals(service.permission)) access.listener = true;
             }
         }
-        boolean admin = false;
         if (info.receivers != null) {
             for (android.content.pm.ActivityInfo receiver : info.receivers) {
-                if ("android.permission.BIND_DEVICE_ADMIN".equals(receiver.permission)) admin = true;
+                if ("android.permission.BIND_DEVICE_ADMIN".equals(receiver.permission)) access.admin = true;
             }
         }
-        boolean overlay = requested.contains("android.permission.SYSTEM_ALERT_WINDOW");
-        boolean sms = requested.contains("android.permission.RECEIVE_SMS") || requested.contains("android.permission.READ_SMS");
-        boolean smsApp = installed && info.packageName.equals(Telephony.Sms.getDefaultSmsPackage(context));
-        boolean internet = requested.contains("android.permission.INTERNET");
-        if (accessibility) add(report, 30, "Can read and control the screen (accessibility)");
-        if (accessibility && overlay) add(report, 25, "Can draw over other apps while controlling the screen");
-        if (sms && !smsApp) add(report, internet ? 35 : 20, internet ? "Reads text messages and can send data online" : "Reads text messages");
-        if (admin) add(report, 20, "Asks to become a device administrator");
-        if (listener) add(report, 15, "Reads all notifications, including codes");
-        if (requested.contains("android.permission.REQUEST_INSTALL_PACKAGES")) add(report, 10, "Can install other apps");
-        if (requested.contains("android.permission.READ_CALL_LOG") || requested.contains("android.permission.PROCESS_OUTGOING_CALLS")) {
-            add(report, 10, "Reads call history");
+        access.overlay = requested.contains("android.permission.SYSTEM_ALERT_WINDOW");
+        access.sms = requested.contains("android.permission.RECEIVE_SMS") || requested.contains("android.permission.READ_SMS");
+        access.internet = requested.contains("android.permission.INTERNET");
+        access.installs = requested.contains("android.permission.REQUEST_INSTALL_PACKAGES");
+        access.calls = requested.contains("android.permission.READ_CALL_LOG");
+        return access;
+    }
+
+    private Access installedAccess(PackageInfo info) {
+        Access access = declaredAccess(info);
+        access.sms = granted(info, "android.permission.RECEIVE_SMS") || granted(info, "android.permission.READ_SMS");
+        access.calls = granted(info, "android.permission.READ_CALL_LOG");
+        if (info.packageName.equals(Telephony.Sms.getDefaultSmsPackage(context))) access.sms = false;
+        String services = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        access.accessibilityOn = services != null && services.contains(info.packageName + "/");
+        String listeners = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
+        access.listenerOn = listeners != null && listeners.contains(info.packageName + "/");
+        DevicePolicyManager policy = context.getSystemService(DevicePolicyManager.class);
+        if (policy != null && policy.getActiveAdmins() != null) {
+            for (ComponentName admin : policy.getActiveAdmins()) access.adminOn |= admin.getPackageName().equals(info.packageName);
         }
-        if (requested.contains("android.permission.BIND_DEVICE_ADMIN") || requested.contains("android.permission.WRITE_SECURE_SETTINGS")) {
-            add(report, 15, "Requests system-level control");
+        access.hidden = packages.getLaunchIntentForPackage(info.packageName) == null;
+        return access;
+    }
+
+    private static boolean granted(PackageInfo info, String permission) {
+        if (info.requestedPermissions == null || info.requestedPermissionsFlags == null) return false;
+        for (int i = 0; i < info.requestedPermissions.length; i++) {
+            if (permission.equals(info.requestedPermissions[i])) {
+                return (info.requestedPermissionsFlags[i] & PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0;
+            }
         }
-        if (installed && info.applicationInfo != null && (info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0
-                && packages.getLaunchIntentForPackage(info.packageName) == null && (accessibility || sms || admin || listener)) {
-            add(report, 25, "Has no app icon but holds sensitive access");
+        return false;
+    }
+
+    private static void score(Report report, Access access, boolean installed) {
+        if (installed) {
+            if (access.accessibilityOn) add(report, 35, "Is reading and controlling your screen (accessibility is on)");
+            else if (access.accessibility) add(report, 10, "Can ask to read and control your screen");
+            if (access.accessibilityOn && access.overlay) add(report, 20, "Can also draw over other apps, a banking-trojan pattern");
+            if (access.sms) add(report, access.internet ? 30 : 20, access.internet ? "Has access to your text messages and the internet" : "Has access to your text messages");
+            if (access.adminOn) add(report, 30, "Is a device administrator, which makes it hard to remove");
+            else if (access.admin) add(report, 10, "Can ask to become a device administrator");
+            if (access.listenerOn) add(report, 20, "Reads all your notifications, including one-time codes");
+            if (access.installs) add(report, 10, "Can install other apps");
+            if (access.calls) add(report, 10, "Has access to your call history");
+            if (access.hidden && (access.accessibilityOn || access.sms || access.adminOn || access.listenerOn)) {
+                add(report, 25, "Has no app icon but holds sensitive access");
+            }
+        } else {
+            if (access.accessibility) add(report, 25, "Asks to read and control the screen");
+            if (access.accessibility && access.overlay) add(report, 20, "Also asks to draw over other apps, a banking-trojan pattern");
+            if (access.sms) add(report, access.internet ? 35 : 20, access.internet ? "Asks to read text messages and use the internet" : "Asks to read text messages");
+            if (access.admin) add(report, 15, "Asks to become a device administrator");
+            if (access.listener) add(report, 10, "Asks to read all notifications");
+            if (access.installs) add(report, 10, "Can install other apps");
         }
-        return report;
     }
 
     private String installer(String packageName) {
