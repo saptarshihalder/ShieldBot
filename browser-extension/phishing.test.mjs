@@ -10,7 +10,8 @@ const { checkUrl, dangerousFilename } = globalThis.ShieldBotLinks;
 
 test("impersonation pages are dangerous", async () => {
   for (const url of ["https://paypal.com.secure-login.xyz/verify", "http://paypa1.com/login", "https://xn--pypal-4ve.com/",
-    "https://hdfcbank-netbanking.web.app/login", "https://instagram.com.verify-account.top", "javascript:alert(1)"]) {
+    "https://hdfcbank-netbanking.web.app/login", "https://instagram.com.verify-account.top", "javascript:alert(1)",
+    "https://faceb00k-login.ml/"]) {
     assert.equal((await checkUrl(url)).verdict, "dangerous", url);
   }
 });
@@ -20,6 +21,13 @@ test("real brand domains and ordinary sites are safe", async () => {
     "https://onlinesbi.sbi/", "https://github.com/", "https://en.wikipedia.org/wiki/Phishing", "https://upsales.com"]) {
     assert.equal((await checkUrl(url)).verdict, "safe", url);
   }
+});
+
+test("brands hidden behind digits or hyphens are noticed", async () => {
+  for (const url of ["https://pay-pal-secure.com/login", "https://micr0soft-support.net", "https://wh4tsapp-web.site"]) {
+    assert.notEqual((await checkUrl(url)).verdict, "safe", url);
+  }
+  assert.equal((await checkUrl("https://stackoverflow.com")).verdict, "safe");
 });
 
 test("disguised executables are caught by name", () => {

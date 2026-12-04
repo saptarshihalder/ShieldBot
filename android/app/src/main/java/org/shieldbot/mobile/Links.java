@@ -322,6 +322,17 @@ final class Links {
                 }
             }
         }
+        if (seenBrand == null) {
+            for (String brand : brands.keySet()) {
+                boolean hidden = false;
+                for (String label : labels) hidden |= brand.length() >= 5 && normalize(label).contains(brand);
+                if (hidden) {
+                    add(result, "disguised_brand", 55, brand);
+                    seenBrand = brand;
+                    break;
+                }
+            }
+        }
         boolean credential = false;
         for (String word : KEYWORDS) credential |= path.contains(word) || host.contains(word);
         if (credential) add(result, "credential_keywords", seenBrand != null ? 10 : 5, null);

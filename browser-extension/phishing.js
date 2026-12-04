@@ -222,6 +222,15 @@ async function checkUrl(input) {
       }
     }
   }
+  if (!seenBrand) {
+    for (const brand of Object.keys(data.brands)) {
+      if (brand.length >= 5 && labels.some((label) => normalize(label).includes(brand))) {
+        add("disguised_brand", 55, brand);
+        seenBrand = brand;
+        break;
+      }
+    }
+  }
   if (KEYWORDS.some((word) => path.includes(word) || host.includes(word))) add("credential_keywords", seenBrand ? 10 : 5);
   if (parts.protocol === "http:" && seenBrand) add("unencrypted_brand_page", 15);
   const tld = labels[labels.length - 1];

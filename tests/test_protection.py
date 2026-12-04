@@ -242,13 +242,15 @@ class PhishingTests(unittest.TestCase):
     def test_impersonation_and_official_sites(self):
         for url in ("https://paypal.com.secure-login.xyz/verify", "http://paypa1.com/login",
                     "https://xn--pypal-4ve.com/", "https://hdfcbank-netbanking.web.app/login",
-                    "https://instagram.com.verify-account.top"):
+                    "https://instagram.com.verify-account.top", "https://faceb00k-login.ml/"):
             self.assertEqual(check(url)["verdict"], "dangerous", url)
         for url in ("https://www.paypal.com/signin", "https://accounts.google.com/", "https://groups.google.com",
                     "https://onlinesbi.sbi/", "https://github.com/", "https://en.wikipedia.org/wiki/Phishing",
                     "https://upsales.com", "https://münchen.de"):
             self.assertEqual(check(url)["verdict"], "safe", url)
         self.assertEqual(check("javascript:alert(1)")["verdict"], "dangerous")
+        for url in ("https://pay-pal-secure.com/login", "https://micr0soft-support.net", "https://wh4tsapp-web.site"):
+            self.assertNotEqual(check(url)["verdict"], "safe", url)
 
     def test_extension_and_android_share_brand_data(self):
         root = Path(__file__).resolve().parents[1]
