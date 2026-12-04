@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ShieldBot Web Guard</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup">
+  <header class="tag"><span class="led" id="led"></span>SHIELDBOT // WEB GUARD</header>
+  <h1 class="dots" id="state">SAFE</h1>
+  <p class="mono" id="host">—</p>
+  <ul id="reasons"></ul>
+  <form id="check">
+    <input id="url" type="url" placeholder="Paste a link to check" required>
+    <button class="primary">Check</button>
+  </form>
+  <p id="result" class="mono"></p>
+  <label class="switch"><input type="checkbox" id="enabled"> <span>Web protection</span></label>
+  <label class="switch"><input type="checkbox" id="downloads"> <span>Block dangerous downloads</span></label>
+  <footer class="mono"><span id="blocked">0</span> blocked · <span id="warned">0</span> warnings</footer>
+  <script src="phishing.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

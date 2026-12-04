@@ -17,6 +17,7 @@ class ProcessGate:
         self.journal = journal
         self.stop = threading.Event()
         self.known = {}
+        self.recent = {}
         self.verdicts = {}
         self.workers = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="process-gate")
         self.blocked = 0
@@ -51,14 +52,25 @@ class ProcessGate:
             for pid in list(self.known):
                 if pid not in current:
                     del self.known[pid]
+                    self.recent.pop(pid, None)
+            now = time.monotonic()
+            for pid, (path, until) in list(self.recent.items()):
+                if now > until:
+                    del self.recent[pid]
+                    continue
+                latest = procutil.image(pid)
+                if latest and latest != path:
+                    self.recent[pid] = (latest, until)
+                    self.inspect(pid, latest)
             for pid in fresh:
                 self.known[pid] = procutil.start_time(pid)
-                self.inspect(pid)
+                self.recent[pid] = (procutil.image(pid), now + 2)
+                self.inspect(pid, self.recent[pid][0])
 
-    def inspect(self, pid):
+    def inspect(self, pid, path=None):
         if procutil.protected(pid):
             return
-        path = procutil.image(pid)
+        path = path or procutil.image(pid)
         if not path:
             return
         key = self._key(path)
@@ -69,7 +81,7 @@ class ProcessGate:
             if cached:
                 self._block(pid, path, None)
             return
-        suspended = procutil.suspend(pid)
+        suspended = procutil.pausable(pid) and procutil.suspend(pid)
         future = self.workers.submit(self.engine.scan_file, path)
         try:
             verdict = future.result(timeout=self.deadline)

@@ -142,6 +142,26 @@ def image(pid):
     return target[:-10] if target.endswith(" (deleted)") else target
 
 
+_SHELLS = {"bash", "zsh", "fish", "sh", "dash", "ksh", "mksh", "tcsh", "csh", "nu", "xonsh"}
+
+
+def parent(pid):
+    if os.name == "nt":
+        return None
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as stream:
+            return int(stream.read().rsplit(b")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def pausable(pid):
+    if os.name == "nt":
+        return True
+    owner = parent(pid)
+    return owner is None or name(owner) not in _SHELLS
+
+
 def protected(pid):
     if pid in (0, 1, 4, os.getpid(), os.getppid()):
         return True

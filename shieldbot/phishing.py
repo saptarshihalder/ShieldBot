@@ -168,6 +168,12 @@ def check(url):
                 add("lookalike_domain", 55, target)
                 seen_brand = official_for(target)
                 break
+    if not seen_brand:
+        for brand in data["brands"]:
+            if len(brand) >= 5 and any(brand in _normalize(label) for label in labels):
+                add("disguised_brand", 55, brand)
+                seen_brand = brand
+                break
     if any(word in path or word in ascii_host for word in _KEYWORDS):
         add("credential_keywords", 10 if seen_brand else 5)
     if parts.scheme == "http" and seen_brand:

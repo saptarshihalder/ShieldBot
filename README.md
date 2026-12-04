@@ -1,16 +1,26 @@
-# ShieldBot 0.6.0
+# ShieldBot 0.7.0
 
 [![CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml/badge.svg)](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
 
-ShieldBot blocks configured executable signatures on monitored Linux filesystems, alerts on decoy access, and holds suspicious or divergent file changes from supervised workloads.
+ShieldBot is an offline antivirus for Windows, Linux and Android. It checks files, programs, downloads and links on the device before they can do anything, and it keeps working with no account and no network connection.
 
-## Open the desktop dashboard
+## What it protects against
 
-Run `shieldbot gui` to open the local protection console in your browser. Use **Run a scan** for a file or folder, **Full scan** for readable local drives, and **Watch a folder** to inspect changes while the dashboard is running. Open an activity entry to see its scan receipt, or export the latest 200 events from the Activity tab. The dashboard uses native definitions and stores its session history in memory.
+- **Malware on arrival.** New and changed files in Downloads, Desktop, Documents and other protected folders are scanned the moment they land. Confirmed threats go straight into an encrypted quarantine.
+- **Programs that start.** On Windows and Linux every new process is held while its file is checked and is stopped if it is malicious.
+- **Ransomware.** Personal files are versioned in a local backup store. A process that starts rewriting them with encrypted data, or touches a hidden canary document, is suspended and killed, and the damaged files are rolled back. Photo imports and other bulk copies do not trigger it.
+- **Phishing.** The browser extension for Chrome, Edge, Brave and Firefox replaces impersonation pages with a warning, covers password fields on suspicious sites and cancels dangerous downloads. The same checks run in the desktop console and in the Android app.
+- **Risky Android apps.** Every app you install or update is checked for known hashes and for the permission combinations used by banking trojans, SMS stealers and spyware.
 
-The dashboard is included with the Python and Debian packages. Install `".[realtime]"` from the checkout to enable folder watching. Stop the dashboard with Ctrl+C in its terminal.
+Detection is layered: exact signatures from signed definition packs, file-format analysis of executables, scripts, Office documents, PDFs, shortcuts and archives, local file reputation and Authenticode trust, and behaviour. Quarantined files can be restored with one click, and every action is written to a signed, append-only journal. Definition updates are signed, arrive as small deltas and can be rolled back if a rule misbehaves.
 
-Download **ShieldBot.exe** for Windows, **ShieldBot-linux-x64** for Ubuntu 24.04 x64 or **ShieldBot-Android.apk** for Android. The desktop launchers open the local dashboard without a separate Python install. [Desktop and Android downloads](https://github.com/saptarshihalder/ShieldBot/releases/tag/portable-v0.6.0) · [Installation and scan coverage](docs/install-apps.md)
+## Open the desktop app
+
+Run `ShieldBot.exe` on Windows or `ShieldBot-linux-x64` on Ubuntu 24.04, or `shieldbot gui` from a Python install. Protection starts immediately and the console opens in its own window. From **Settings** turn on **Start with this device** and ShieldBot comes back after every sign-in. A watchdog restarts it if it is killed, and only **Stop protection** in the console shuts it down cleanly.
+
+Install `".[realtime]"` from the checkout for folder watching. `shieldbot guard --background` runs protection without opening the console, `shieldbot quarantine list` manages the vault from a terminal and `shieldbot link-check URL` checks a link.
+
+Download **ShieldBot.exe**, **ShieldBot-linux-x64**, **ShieldBot-Android.apk** and **ShieldBot-browser-extension.zip** from the releases page. [Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Installation and coverage](docs/install-apps.md)
 
 ## Real-time detection demo
 
@@ -33,7 +43,7 @@ shieldbot witness-demo --divergent
 
 User-space code is Apache-2.0. The eBPF and kernel code is GPL-2.0-only. [User-space license](LICENSE) · [Kernel license](ebpf/COPYING)
 
-To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.6.0_all.deb` and install with `sudo apt install ./shieldbot_0.6.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
+To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.7.0_all.deb` and install with `sudo apt install ./shieldbot_0.7.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
 
 ## Run locally
 
@@ -162,7 +172,7 @@ Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_
 
 `python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. The `watch` command also uses AMSI for live folder inspections. System-wide Windows execution interception and rollback remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
 
-`packaging/deb/build.sh shieldbot_0.6.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
+`packaging/deb/build.sh shieldbot_0.7.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
 
 ## Benchmark provenance
 

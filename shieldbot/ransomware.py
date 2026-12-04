@@ -31,10 +31,14 @@ def canary_content(name):
     import zipfile
 
     buffer = io.BytesIO()
+    parts = {
+        "[Content_Types].xml": '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+        "docProps/core.xml": f"<coreProperties><title>{name}</title></coreProperties>",
+        "word/document.xml": "<document><body>Quarterly budget and account summary</body></document>",
+    }
     with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
-        archive.writestr("docProps/core.xml", f"<coreProperties><title>{name}</title></coreProperties>")
-        archive.writestr("word/document.xml", "<document><body>Quarterly budget and account summary</body></document>")
+        for part, body in parts.items():
+            archive.writestr(zipfile.ZipInfo(part, (2024, 3, 11, 9, 30, 0)), body)
     return buffer.getvalue()
 
 
@@ -43,8 +47,13 @@ def plant_canaries(folder):
     for name in CANARY_NAMES:
         path = Path(folder) / name
         try:
-            if not path.exists():
-                path.write_bytes(canary_content(name))
+            expected = canary_content(name)
+            if not path.exists() or (path.read_bytes() != expected and _stale_canary(path, name)):
+                if os.name == "nt" and path.exists():
+                    import ctypes
+
+                    ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x80)
+                path.write_bytes(expected)
                 if os.name == "nt":
                     import ctypes
 
@@ -53,6 +62,16 @@ def plant_canaries(folder):
         except OSError:
             continue
     return planted
+
+
+def _stale_canary(path, name):
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return name in archive.read("docProps/core.xml").decode("utf-8", "replace")
+    except (OSError, KeyError, zipfile.BadZipFile, RuntimeError):
+        return False
 
 
 def is_canary(path):
@@ -126,6 +145,13 @@ class RansomwareShield:
         if is_canary(path):
             if kind == "deleted":
                 return self._suspect(now, path, pid, weight=2, reason="canary_deleted")
+            try:
+                if path.read_bytes() == canary_content(path.name):
+                    return None
+            except FileNotFoundError:
+                return self._suspect(now, path, pid, weight=2, reason="canary_deleted")
+            except OSError:
+                pass
             return self._suspect(now, path, pid, weight=self.threshold, reason="canary_modified")
         if kind == "deleted":
             if self.backup.known(path):

@@ -2,23 +2,43 @@
 
 ## Windows
 
-Download `ShieldBot.exe` and double-click it. Keep the ShieldBot terminal open while using the local browser dashboard. Windows may ask for confirmation because the launcher has no Authenticode signature. Verify the SHA-256 against the release's `SHA256SUMS` before opening the file.
+Download `ShieldBot.exe` and double-click it. Protection starts and the console opens in an app window. Windows may warn that the file is from an unknown publisher because the build has no Authenticode signature; check its SHA-256 against `SHA256SUMS` from the same release first.
+
+Open **Settings** and choose **Start with this device** so protection returns after each sign-in. Programs, downloads and changes in your protected folders are checked from then on. Use **Stop protection** in Settings to turn it off; closing the window leaves protection running.
 
 ## Linux
 
-Download `ShieldBot-linux-x64` on an Ubuntu 24.04 Intel or AMD machine and run these commands in the download directory.
+On Ubuntu 24.04 x64, run these commands in the download folder.
 
 ```sh
 chmod +x ShieldBot-linux-x64
 ./ShieldBot-linux-x64
 ```
 
-**Full scan** inspects readable files on Windows fixed and removable drives with drive letters, and on Linux's root and block-device mounts. It leaves links, special files, and network mounts outside the scan. It reports permission and scan limits as incomplete checks. Files and individual archive members have a 32 MiB limit. **Cancel scan** stops at the next file boundary.
+**Start with this device** installs a systemd user unit, or an XDG autostart entry where systemd is not available. Desktop alerts use `notify-send`.
+
+**Full scan** reads every regular file on fixed and removable drives, whatever its size. Archive members are unpacked within limits on size, nesting and entry count, and anything that cannot be fully read is listed as incomplete. **Cancel scan** stops at the next file.
 
 ## Android
 
-Android 8 or later can run the sideloaded `ShieldBot-Android.apk`. Open the downloaded file on the phone and approve installation from the app that opened it in Android settings if prompted.
+Android 8 or later can install `ShieldBot-Android.apk`. Open it on the phone and allow installs from the app that opened it if Android asks.
 
-**Choose a file** uses Android's file picker. **Full scan** checks readable files in shared storage and on Android 11 or newer includes mounted removable storage that Android exposes. A full scan needs all-files access on Android 11 or later, or the storage permission on supported earlier releases. Android isolates private app and system data. ShieldBot runs the scan while its app is open. The APK checks the bundled SHA-256 indicators and reads ZIP members within its size, nesting and entry limits. Files and members larger than 8 MiB appear as incomplete. Files stay on the device.
+On first launch ShieldBot turns on real-time protection and asks for three things:
 
-Verify downloads with `SHA256SUMS` from the same GitHub release. [Release downloads](https://github.com/saptarshihalder/ShieldBot/releases/tag/portable-v0.6.0)
+- **All-files access**, so it can check new files in Downloads, Documents, Bluetooth and the WhatsApp, Telegram, Discord and Slack media folders as they arrive.
+- **Notifications**, so it can warn you about a threat or a risky app.
+- **Run unrestricted**, so Android does not pause protection to save battery. It uses no power while nothing is happening.
+
+Protection shows as a quiet status notification and restarts after a reboot. Confirmed threats are moved into a vault encrypted with a key held in the phone's secure hardware, and suspicious files raise an alert so you can quarantine or allow them. Files of any size are hashed in full, and app packages and archives are opened and checked inside.
+
+Every app you install or update is checked automatically, and **Apps** checks everything already installed. Flagged apps show why they were flagged and offer **Uninstall**.
+
+Share a link from any app to ShieldBot, or paste it into **Links**, to check it for brand impersonation without sending it anywhere. The app has no internet permission.
+
+## Browser extension
+
+Unzip `ShieldBot-browser-extension.zip`. In Chrome, Edge or Brave, open the extensions page, turn on developer mode, choose **Load unpacked** and select the unzipped folder. In Firefox, open `about:debugging`, choose **This Firefox** and load `manifest.json`.
+
+## Verify downloads
+
+Compare each file with `SHA256SUMS` from the same release. [Releases](https://github.com/saptarshihalder/ShieldBot/releases/latest)

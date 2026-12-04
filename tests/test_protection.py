@@ -10,7 +10,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from shieldbot import definitions, heuristics
+from shieldbot import definitions, heuristics, procutil
 from shieldbot.backup import BackupStore
 from shieldbot.definition_update import activate, latency, rollback
 from shieldbot.engine import Engine
@@ -60,7 +60,7 @@ class HeuristicTests(Folder):
     def test_system_binaries_stay_clean(self):
         for path in ("/bin/sh", "/usr/bin/env", sys.executable):
             if os.path.exists(path):
-                self.assertEqual(Engine().scan_file(path).verdict, "clean", path)
+                self.assertEqual(Engine().scan_file(os.path.realpath(path)).verdict, "clean", path)
 
 
 class EngineTests(Folder):
@@ -194,8 +194,25 @@ class RansomwareTests(Folder):
     def test_canary_triggers_alone(self):
         shield, _ = self.build()
         canary, _ = plant_canaries(self.root / "a")
+        self.assertIsNone(shield.event("added", canary))
         canary.write_bytes(os.urandom(4096))
         self.assertIsNotNone(shield.event("modified", canary))
+
+
+@unittest.skipUnless(sys.platform == "linux", "uses Linux process inspection")
+class ProcessGateTests(unittest.TestCase):
+    def test_shell_children_are_not_paused(self):
+        shell = subprocess.Popen(["sh", "-c", "sleep 30; true"])
+        self.addCleanup(shell.kill)
+        child = None
+        deadline = time.monotonic() + 5
+        while child is None and time.monotonic() < deadline:
+            child = next((pid for pid in procutil.pids() if procutil.parent(pid) == shell.pid), None)
+            time.sleep(0.02)
+        self.assertIsNotNone(child)
+        self.assertFalse(procutil.pausable(child))
+        self.assertTrue(procutil.pausable(shell.pid))
+        os.kill(child, 9)
 
 
 class UpdateTests(Folder):
@@ -225,13 +242,15 @@ class PhishingTests(unittest.TestCase):
     def test_impersonation_and_official_sites(self):
         for url in ("https://paypal.com.secure-login.xyz/verify", "http://paypa1.com/login",
                     "https://xn--pypal-4ve.com/", "https://hdfcbank-netbanking.web.app/login",
-                    "https://instagram.com.verify-account.top"):
+                    "https://instagram.com.verify-account.top", "https://faceb00k-login.ml/"):
             self.assertEqual(check(url)["verdict"], "dangerous", url)
         for url in ("https://www.paypal.com/signin", "https://accounts.google.com/", "https://groups.google.com",
                     "https://onlinesbi.sbi/", "https://github.com/", "https://en.wikipedia.org/wiki/Phishing",
                     "https://upsales.com", "https://münchen.de"):
             self.assertEqual(check(url)["verdict"], "safe", url)
         self.assertEqual(check("javascript:alert(1)")["verdict"], "dangerous")
+        for url in ("https://pay-pal-secure.com/login", "https://micr0soft-support.net", "https://wh4tsapp-web.site"):
+            self.assertNotEqual(check(url)["verdict"], "safe", url)
 
     def test_extension_and_android_share_brand_data(self):
         root = Path(__file__).resolve().parents[1]

@@ -2,123 +2,231 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <title>ShieldBot · Protection console</title>
+  <meta name="theme-color" content="#000000">
+  <title>ShieldBot</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
   <script defer src="/app.js"></script>
 </head>
 <body>
+  <div class="progress-line" id="progress-line" hidden></div>
   <header class="topbar">
-    <div class="shell topbar-inner">
-      <a href="#overview" class="brand" aria-label="ShieldBot overview">
-        <canvas id="brand-glyph" width="24" height="24" aria-hidden="true"></canvas>
-        <span>SHIELDBOT</span>
-      </a>
-      <nav aria-label="Dashboard">
-        <a href="#overview" aria-current="page">Overview</a>
-        <a href="#activity">Activity</a>
-        <a href="#settings">Settings</a>
-      </nav>
-      <span class="engine-pill"><i></i> Local engine</span>
-    </div>
+    <a class="brand" href="#shield" aria-label="ShieldBot home">
+      <img src="/icon.svg" alt="" width="40" height="40">
+      <span class="brand-text">
+        <strong class="dot-font">SHIELDBOT<i>.</i></strong>
+        <small>REALTIME PROTECTION<br>// LOCAL ENGINE · OFFLINE</small>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#shield" data-view="shield"><span>01</span> SHIELD</a>
+      <a href="#scan" data-view="scan"><span>02</span> SCAN</a>
+      <a href="#quarantine" data-view="quarantine"><span>03</span> QUARANTINE <b class="count" id="nav-quarantine" hidden></b></a>
+      <a href="#activity" data-view="activity"><span>04</span> ACTIVITY</a>
+      <a href="#web" data-view="web"><span>05</span> WEB</a>
+      <a href="#settings" data-view="settings"><span>06</span> SETTINGS</a>
+    </nav>
+    <div class="live" id="live"><span class="led"></span><span id="live-text">CONNECTING</span></div>
   </header>
 
-  <main class="shell">
-    <p class="notice" id="connection" role="status" hidden></p>
-    <div id="overview-view">
-      <section class="hero panel" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <div class="eyebrow"><i></i> SECURITY CONSOLE <span id="platform"></span></div>
-          <h1 id="hero-title">FILE<br><span>PROTECTION.</span></h1>
-          <p>Scan files for known threats and monitor a folder for changes. Your files stay on this device.</p>
-          <div class="actions">
-            <button type="button" class="button primary" data-action="scan"><span class="scan-icon" aria-hidden="true"></span><span id="scan-button-label">Run a scan</span></button>
-            <button type="button" class="button" data-action="full">Full scan</button>
-            <button type="button" class="button" data-action="watch"><span class="watch-icon" aria-hidden="true"></span><span id="watch-button-label">Watch a folder</span></button>
+  <p class="notice" id="notice" role="status" hidden></p>
+
+  <main>
+    <section class="view" id="view-shield" aria-labelledby="hero-title">
+      <article class="panel hero corners">
+        <div class="eyebrow">
+          <span><i class="led red"></i><span>UNIT // SB-<b id="platform-code">00</b> / STREAM // LIVE / <b id="layer-count">0</b>-LAYER ENGINE</span></span>
+          <span class="pill ghost mono" id="uptime">UPTIME —</span>
+        </div>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <h1 id="hero-title" class="dot-font hero-title"><span id="hero-line-1">SHIELD</span><br><em id="hero-line-2">STARTING.</em></h1>
+            <p class="lead" id="hero-lead">Real-time protection runs on this device with no cloud account. Files, programs, downloads and links are checked locally before they can do anything.</p>
+            <div class="actions">
+              <button class="button red" data-action="quick">QUICK SCAN <span aria-hidden="true">↗</span></button>
+              <button class="button white" data-action="full">FULL SCAN</button>
+              <button class="button" data-goto="quarantine">QUARANTINE ↗</button>
+              <button class="button" data-action="update">UPDATE NOW</button>
+            </div>
+          </div>
+          <div class="panel inner telemetry">
+            <div class="telemetry-head">
+              <strong class="mono">TELEMETRY // PROTECTION MATRIX</strong>
+              <span class="pill ghost mono"><i class="led"></i><span id="engine-mode">OFFLINE ENGINE</span></span>
+            </div>
+            <div class="tiles">
+              <div class="tile"><small>FILES CHECKED</small><b class="dot-font" id="t-scanned">0</b><span id="t-scanned-sub">SINCE START</span></div>
+              <div class="tile"><small>THREATS STOPPED</small><b class="dot-font" id="t-blocked">0</b><span id="t-blocked-sub">0 QUARANTINED</span></div>
+              <div class="tile"><small>DEFINITIONS</small><b class="dot-font" id="t-defs">—</b><span id="t-defs-sub">— INDICATORS</span></div>
+              <div class="tile"><small>FILES BACKED UP</small><b class="dot-font" id="t-backup">0</b><span id="t-backup-sub">RANSOMWARE ROLLBACK</span></div>
+            </div>
+            <div class="glyph-bar">
+              <div class="glyph-head mono"><span>GLYPH // PROTECTION LAYERS</span><span id="layers-summary">—</span></div>
+              <div class="glyphs" id="glyphs"></div>
+              <div class="glyph-legend mono" id="glyph-legend"></div>
+            </div>
           </div>
         </div>
-        <div class="scope" aria-hidden="true">
-          <canvas id="radar"></canvas>
-          <div class="scope-corner top-left"></div><div class="scope-corner top-right"></div>
-          <div class="scope-corner bottom-left"></div><div class="scope-corner bottom-right"></div>
-          <span class="scope-label">SHIELDBOT NATIVE</span>
-          <span class="scope-status" id="scope-status"><i></i> ENGINE READY</span>
-        </div>
-      </section>
+      </article>
 
-      <section id="scan-progress" class="panel monitor" hidden aria-label="Scan progress">
-        <div class="monitor-info"><h2 id="scan-progress-title">Scan in progress</h2><p id="scan-progress-path"></p></div>
-        <button class="button compact" id="cancel-scan" type="button">Cancel scan</button>
-      </section>
+      <div class="ticker" id="ticker" aria-live="polite"></div>
 
-      <section class="monitor panel" aria-labelledby="watch-title">
-        <span class="monitor-icon"><span class="watch-icon" aria-hidden="true"></span></span>
-        <div class="monitor-info">
-          <h2 id="watch-title">Real-time watch</h2>
-          <p id="watch-description">Choose a folder to inspect new and changed files.</p>
-        </div>
-        <span class="status-chip" id="watch-status" role="status"><i></i><span>Inactive</span></span>
-      </section>
-
-      <section aria-labelledby="summary-title" class="summary">
-        <div class="section-heading"><h2 id="summary-title">Session summary</h2><span class="eyebrow">THIS SESSION</span></div>
-        <div class="stats">
-          <article class="stat panel"><span class="stat-label"><span aria-hidden="true">◫</span> Files inspected</span><strong id="files">0</strong><small id="members">0 archive members</small></article>
-          <article class="stat panel"><span class="stat-label"><span aria-hidden="true">⊕</span> Signature matches</span><strong class="red" id="matches">0</strong><small>Known indicators detected</small></article>
-          <article class="stat panel"><span class="stat-label"><span aria-hidden="true">△</span> Incomplete checks</span><strong id="incomplete">0</strong><small>Errors and inspection limits</small></article>
-          <article class="stat panel"><span class="stat-label"><span aria-hidden="true">▤</span> Definitions</span><strong id="definitions">—</strong><small id="signatures">Loading native pack</small></article>
-        </div>
-      </section>
-    </div>
-
-    <section class="activity" id="activity-view" aria-labelledby="activity-title">
-      <div class="section-heading">
-        <h2 id="activity-title">Recent activity</h2>
-        <a class="text-link" id="activity-link" href="#activity">View activity <span aria-hidden="true">↗</span></a>
-        <button class="button compact" id="export" type="button" hidden>Export JSONL</button>
-      </div>
-      <div class="panel event-panel">
-        <div class="event-toolbar" aria-label="Filter activity">
-          <button class="filter" data-filter="all" aria-pressed="true">All events</button>
-          <button class="filter" data-filter="match" aria-pressed="false">Matches</button>
-          <button class="filter" data-filter="attention" aria-pressed="false">Needs attention</button>
-        </div>
-        <div class="events" id="events"></div>
+      <div class="split">
+        <article class="panel">
+          <div class="panel-head"><h2 class="dot-font small">LIVE FEED</h2><a class="pill ghost mono" href="#activity">ALL ACTIVITY ↗</a></div>
+          <ol class="feed" id="feed"></ol>
+        </article>
+        <article class="panel scope-panel">
+          <div class="panel-head"><h2 class="dot-font small">SCOPE</h2><span class="pill ghost mono" id="scope-state">IDLE</span></div>
+          <canvas id="scope" aria-hidden="true"></canvas>
+          <ul class="watching mono" id="watching"></ul>
+        </article>
       </div>
     </section>
 
-    <section id="settings-view" hidden aria-labelledby="settings-title">
-      <div class="section-heading"><h1 id="settings-title">Settings</h1></div>
-      <div class="panel settings">
-        <h2>Local engine</h2>
-        <dl>
-          <div><dt>ShieldBot version</dt><dd id="app-version">—</dd></div>
-          <div><dt>Definition pack</dt><dd id="pack-setting">—</dd></div>
-          <div><dt>Default path</dt><dd id="default-setting">—</dd></div>
-          <div><dt>Watch backend</dt><dd id="backend-setting">—</dd></div>
-        </dl>
-        <p>Dashboard scans and watches use ShieldBot's native definitions. Activity stays in this session until you export it or stop the dashboard.</p>
-      </div>
+    <section class="view" id="view-scan" hidden>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font">SCAN</h2><span class="pill ghost mono" id="scan-state">READY</span></div>
+        <form class="path-form" id="scan-form">
+          <label for="scan-path" class="mono">FILE OR FOLDER</label>
+          <div class="field-row">
+            <input id="scan-path" autocomplete="off" spellcheck="false" placeholder="/home/you/Downloads">
+            <button class="button red" type="submit">SCAN ↗</button>
+          </div>
+        </form>
+        <div class="actions">
+          <button class="button white" data-action="full">FULL SCAN · ALL DRIVES</button>
+          <button class="button" id="watch-toggle">WATCH THIS FOLDER</button>
+          <button class="button" id="scan-cancel" hidden>CANCEL SCAN</button>
+        </div>
+        <div class="scan-progress" id="scan-progress" hidden>
+          <div class="bar"><i></i></div>
+          <p class="mono" id="scan-progress-text"></p>
+        </div>
+        <div class="tiles compact">
+          <div class="tile"><small>FILES</small><b class="dot-font" id="s-files">0</b><span id="s-members">0 ARCHIVE MEMBERS</span></div>
+          <div class="tile"><small>DETECTIONS</small><b class="dot-font" id="s-matches">0</b><span>SIGNATURE MATCHES</span></div>
+          <div class="tile"><small>REVIEWS</small><b class="dot-font" id="s-reviews">0</b><span>HEURISTIC FLAGS</span></div>
+          <div class="tile"><small>INCOMPLETE</small><b class="dot-font" id="s-incomplete">0</b><span>NOT FULLY READ</span></div>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font small">RESULTS</h2>
+          <div class="segmented" role="group" aria-label="Filter results">
+            <button data-filter="attention" aria-pressed="true">NEEDS ATTENTION</button>
+            <button data-filter="all" aria-pressed="false">EVERYTHING</button>
+          </div>
+        </div>
+        <ol class="results" id="results"></ol>
+      </article>
     </section>
 
-    <footer><span>SHIELDBOT <span id="footer-version"></span></span><span><i></i> LOCAL SESSION</span></footer>
+    <section class="view" id="view-quarantine" hidden>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font">QUARANTINE</h2><span class="pill ghost mono" id="q-count">0 ITEMS</span></div>
+        <p class="lead small">Quarantined files are encrypted with this device's key and cannot run. Restoring a file you trust also allows it in future scans.</p>
+        <div class="segmented" role="group" aria-label="Quarantine filter">
+          <button data-qfilter="open" aria-pressed="true">IN QUARANTINE</button>
+          <button data-qfilter="all" aria-pressed="false">HISTORY</button>
+        </div>
+        <div class="cards" id="quarantine-list"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font small">ALLOWED FILES</h2></div>
+        <ol class="results" id="allowed-list"></ol>
+      </article>
+    </section>
+
+    <section class="view" id="view-activity" hidden>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font">ACTIVITY</h2>
+          <span class="pill mono" id="integrity"><i class="led"></i>CHECKING CHAIN</span>
+        </div>
+        <p class="lead small">Every detection, block, restore and setting change is written to a signed, append-only journal on this device. Editing or removing an entry breaks the chain.</p>
+        <div class="actions"><button class="button" id="export">EXPORT JOURNAL</button></div>
+        <ol class="feed full" id="journal"></ol>
+      </article>
+    </section>
+
+    <section class="view" id="view-web" hidden>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font">WEB GUARD</h2><span class="pill ghost mono">OFFLINE LINK ENGINE</span></div>
+        <form class="path-form" id="link-form">
+          <label for="link" class="mono">PASTE A LINK FROM A MESSAGE OR EMAIL</label>
+          <div class="field-row">
+            <input id="link" autocomplete="off" spellcheck="false" placeholder="https://">
+            <button class="button red" type="submit">CHECK ↗</button>
+          </div>
+        </form>
+        <div class="link-result" id="link-result" hidden>
+          <h3 class="dot-font" id="link-verdict"></h3>
+          <p class="mono" id="link-host"></p>
+          <ul id="link-reasons"></ul>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font small">IN YOUR BROWSER</h2></div>
+        <ol class="steps">
+          <li>Open <code>chrome://extensions</code>, <code>edge://extensions</code> or <code>brave://extensions</code> and turn on Developer mode.</li>
+          <li>Choose <b>Load unpacked</b> and select the <code>browser-extension</code> folder from the ShieldBot download. In Firefox, open <code>about:debugging</code> and load <code>manifest.json</code>.</li>
+          <li>ShieldBot then replaces impersonation pages with a warning, covers password fields on suspicious pages and cancels dangerous downloads.</li>
+        </ol>
+      </article>
+    </section>
+
+    <section class="view" id="view-settings" hidden>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font">SETTINGS</h2><span class="pill ghost mono" id="version">V—</span></div>
+        <div class="toggles" id="toggles"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2 class="dot-font small">PROTECTED FOLDERS</h2></div>
+        <ul class="folder-list mono" id="folders"></ul>
+        <form class="field-row" id="folder-form">
+          <input id="folder" autocomplete="off" spellcheck="false" placeholder="Add a folder path">
+          <button class="button" type="submit">ADD</button>
+        </form>
+      </article>
+      <div class="split">
+        <article class="panel">
+          <div class="panel-head"><h2 class="dot-font small">DEFINITIONS</h2></div>
+          <dl class="facts mono" id="definition-facts"></dl>
+          <div class="actions">
+            <button class="button white" data-action="update">CHECK FOR UPDATES</button>
+            <button class="button" id="rollback">ROLL BACK LAST UPDATE</button>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><h2 class="dot-font small">SYSTEM</h2></div>
+          <dl class="facts mono" id="system-facts"></dl>
+          <div class="actions">
+            <button class="button" id="autostart">START WITH THIS DEVICE</button>
+            <button class="button danger" id="quit">STOP PROTECTION</button>
+          </div>
+        </article>
+      </div>
+    </section>
   </main>
 
-  <dialog id="path-dialog" aria-labelledby="path-title">
-    <div class="dialog-heading"><h2 id="path-title"></h2><button class="icon-button" data-close="path-dialog" aria-label="Close">×</button></div>
-    <p id="path-help"></p>
-    <form id="path-form">
-      <label for="target">Local path</label>
-      <input id="target" name="path" maxlength="4096" required autocomplete="off" spellcheck="false">
-      <p id="path-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button type="button" class="button" data-close="path-dialog">Cancel</button><button type="submit" class="button primary" id="path-submit"></button></div>
+  <nav class="bottom-nav" aria-label="Sections">
+    <a href="#shield" data-view="shield">SHIELD</a>
+    <a href="#scan" data-view="scan">SCAN</a>
+    <a href="#quarantine" data-view="quarantine">VAULT</a>
+    <a href="#activity" data-view="activity">LOG</a>
+    <a href="#settings" data-view="settings">MORE</a>
+  </nav>
+
+  <dialog id="detail">
+    <form method="dialog">
+      <h2 class="dot-font small" id="detail-title"></h2>
+      <p class="mono" id="detail-path"></p>
+      <ul id="detail-reasons"></ul>
+      <pre id="detail-data"></pre>
+      <div class="actions" id="detail-actions"></div>
+      <button class="button" value="close">CLOSE</button>
     </form>
-  </dialog>
-  <dialog id="receipt-dialog" aria-labelledby="receipt-title">
-    <div class="dialog-heading"><h2 id="receipt-title">Event details</h2><button class="icon-button" data-close="receipt-dialog" aria-label="Close">×</button></div>
-    <p id="receipt-description"></p>
-    <pre id="receipt-data"></pre>
   </dialog>
 </body>
 </html>

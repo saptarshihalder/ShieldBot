@@ -10,8 +10,8 @@ android {
         applicationId 'org.shieldbot.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 600
-        versionName '0.6.0'
+        versionCode 700
+        versionName '0.7.0'
     }
 
     sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir("generated/definitions")]
@@ -22,7 +22,7 @@ android {
 }
 
 tasks.register('copyDefinitions', Copy) {
-    from '../../shieldbot/data/baseline.json'
+    from '../../shieldbot/data/baseline.json', '../../shieldbot/data/brands.json'
     into layout.buildDirectory.dir('generated/definitions')
 }
 tasks.named('preBuild').configure { dependsOn 'copyDefinitions' }
