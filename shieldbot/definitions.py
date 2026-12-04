@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -81,6 +82,12 @@ class Definitions:
         if (type(self.version) is not int or self.version < 1 or not isinstance(rules, list)
                 or not 1 <= len(rules) <= 20000):
             raise ValueError("invalid pack version or rule count")
+        revoked = doc.get("revoked", [])
+        if not isinstance(revoked, list) or len(revoked) > 20000 or any(
+                not isinstance(v, str) or not re.fullmatch(r"[a-z0-9_.-]{1,96}", v) for v in revoked):
+            raise ValueError("invalid revoked rule list")
+        self.revoked = frozenset(revoked)
+        self.published = {}
         self.hashes = {}
         ids = set()
         groups = {}
@@ -93,6 +100,13 @@ class Definitions:
                                for k in ("meaning", "source"))):
                 raise ValueError("invalid rule identity or provenance")
             ids.add(name)
+            published = rule.get("published")
+            if published is not None:
+                if type(published) not in (int, float) or not 0 < published < 4_102_444_800:
+                    raise ValueError("invalid rule publication time")
+                self.published[name] = published
+            if name in self.revoked:
+                continue
             if "sha256" in rule:
                 digest = rule["sha256"]
                 if (not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)
@@ -131,6 +145,50 @@ class Definitions:
                     if all(p in offsets for p in patterns):
                         hits.append(evidence(rule, format=fmt, offsets=[offsets[p] for p in patterns]))
         return tuple(hits)
+
+
+def apply_delta(base_raw, delta_raw):
+    if len(delta_raw) > LIMIT:
+        raise ValueError("definition delta exceeds size limit")
+    base = json.loads(base_raw)
+    delta = json.loads(delta_raw)
+    if not isinstance(delta, dict) or delta.get("schema") != "shieldbot-definitions-delta-v1":
+        raise ValueError("unknown definition delta schema")
+    if delta.get("base") != base.get("version") or type(delta.get("version")) is not int:
+        raise ValueError("definition delta does not apply to the installed version")
+    remove = set(delta.get("remove", []))
+    added = delta.get("add", [])
+    if not isinstance(added, list) or not all(isinstance(rule, dict) for rule in added):
+        raise ValueError("invalid definition delta rules")
+    replaced = {rule.get("id") for rule in added}
+    rules = [rule for rule in base["rules"] if rule["id"] not in remove and rule["id"] not in replaced] + added
+    revoked = sorted((set(base.get("revoked", [])) | set(delta.get("revoke", []))) - set(delta.get("unrevoke", [])))
+    document = dict(schema="shieldbot-definitions-v1", version=delta["version"], rules=rules)
+    if revoked:
+        document["revoked"] = revoked
+    raw = json.dumps(document, indent=1, sort_keys=True).encode() + b"\n"
+    candidate = Definitions(raw)
+    if hashlib.sha256(raw).hexdigest() != delta.get("result_sha256"):
+        raise ValueError("definition delta produced an unexpected pack")
+    return raw, candidate
+
+
+def make_delta(base_raw, target_raw):
+    base = json.loads(base_raw)
+    target = json.loads(target_raw)
+    old = {rule["id"]: rule for rule in base["rules"]}
+    new = {rule["id"]: rule for rule in target["rules"]}
+    document = dict(schema="shieldbot-definitions-v1", version=target["version"], rules=target["rules"])
+    if target.get("revoked"):
+        document["revoked"] = sorted(target["revoked"])
+    canonical = json.dumps(document, indent=1, sort_keys=True).encode() + b"\n"
+    delta = dict(schema="shieldbot-definitions-delta-v1", base=base["version"], version=target["version"],
+                 add=[rule for key, rule in new.items() if old.get(key) != rule],
+                 remove=sorted(set(old) - set(new)),
+                 revoke=sorted(set(target.get("revoked", [])) - set(base.get("revoked", []))),
+                 unrevoke=sorted(set(base.get("revoked", [])) - set(target.get("revoked", []))),
+                 result_sha256=hashlib.sha256(canonical).hexdigest())
+    return json.dumps(delta, sort_keys=True).encode(), canonical
 
 
 def current(directory=None):
