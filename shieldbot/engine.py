@@ -133,29 +133,33 @@ class Engine:
             pass
         return verdict
 
-    def scan_file(self, path, *, use_cache=True):
+    def scan_file(self, path, *, use_cache=True, stream=None):
+        if stream is not None:
+            return self._scan_stream(path, stream, use_cache)
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_BINARY", 0)
         fd = os.open(path, flags)
         with os.fdopen(fd, "rb") as source:
-            info = os.fstat(source.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                raise ValueError("not a regular file")
-            identity = _identity(info)
-            if use_cache and self.reputation is not None:
-                cached = self.reputation.cached(identity, self.pack.version)
-                if cached:
-                    trust = self.reputation.trust_of(cached[0])
-                    if trust is None:
-                        return Verdict(**cached[1])
-            digest = hashlib.sha256()
-            head = bytearray()
-            while chunk := source.read(1024 * 1024):
-                digest.update(chunk)
-                if len(head) < HEAD:
-                    head += chunk[:HEAD - len(head)]
-            final = os.fstat(source.fileno())
-            if final.st_mtime_ns != info.st_mtime_ns or final.st_size != info.st_size:
-                raise ValueError("file changed while it was read")
+            return self._scan_stream(path, source, use_cache)
+
+    def _scan_stream(self, path, source, use_cache):
+        info = os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("not a regular file")
+        identity = _identity(info)
+        if use_cache and self.reputation is not None:
+            cached = self.reputation.cached(identity, self.pack.version)
+            if cached and self.reputation.trust_of(cached[0]) is None:
+                return Verdict(**cached[1])
+        digest = hashlib.sha256()
+        head = bytearray()
+        source.seek(0)
+        while chunk := source.read(1024 * 1024):
+            digest.update(chunk)
+            if len(head) < HEAD:
+                head += chunk[:HEAD - len(head)]
+        final = os.fstat(source.fileno())
+        if final.st_mtime_ns != info.st_mtime_ns or final.st_size != info.st_size:
+            raise ValueError("file changed while it was read")
         data = bytes(head)
         verdict = self.evaluate(os.fspath(path), data, digest.hexdigest(), info.st_size, path=path)
         if not verdict.blocking:
@@ -163,3 +167,26 @@ class Engine:
         if self.reputation is not None:
             self.reputation.remember(identity, verdict.sha256, self.pack.version, verdict.to_dict())
         return verdict
+
+
+def exclusive(path):
+    if os.name != "nt":
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+        return os.fdopen(os.open(path, flags), "rb")
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True, winmode=0x800)
+    kernel.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                   wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    handle = kernel.CreateFileW(str(path), 0x80000000, 0, None, 3, 0x00200000 | 0x08000000, None)
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except BaseException:
+        kernel.CloseHandle(handle)
+        raise
+    return os.fdopen(fd, "rb")

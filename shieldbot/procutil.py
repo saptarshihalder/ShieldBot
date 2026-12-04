@@ -71,6 +71,35 @@ def processes():
     return result
 
 
+def pids():
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", winmode=0x800)
+        size = 4096
+        while True:
+            array = (wintypes.DWORD * size)()
+            needed = wintypes.DWORD()
+            if not kernel.K32EnumProcesses(array, ctypes.sizeof(array), ctypes.byref(needed)):
+                return set()
+            if needed.value < ctypes.sizeof(array):
+                return set(array[:needed.value // 4])
+            size *= 2
+    return {int(name) for name in os.listdir("/proc") if name.isdigit()}
+
+
+def name(pid):
+    if os.name == "nt":
+        path = image(pid)
+        return os.path.basename(path) if path else ""
+    try:
+        with open(f"/proc/{pid}/comm", encoding="utf-8", errors="replace") as stream:
+            return stream.read().strip()
+    except OSError:
+        return ""
+
+
 def start_time(pid):
     if os.name == "nt":
         ctypes, wintypes, kernel, _ = _win()
@@ -116,14 +145,12 @@ def image(pid):
 def protected(pid):
     if pid in (0, 1, 4, os.getpid(), os.getppid()):
         return True
-    name = processes().get(pid, ("", 0))[0]
-    if name in _PROTECTED_NAMES:
-        return True
-    path = image(pid) or ""
+    label = name(pid)
     if os.name == "nt":
+        path = (image(pid) or "").lower()
         windows = os.environ.get("SystemRoot", r"C:\Windows").lower()
-        return path.lower().startswith(windows + "\\system32\\") and name.lower() in _PROTECTED_NAMES
-    return False
+        return path.startswith(windows + "\\system32\\") and label.lower() in _PROTECTED_NAMES
+    return label in _PROTECTED_NAMES
 
 
 def suspend(pid):
@@ -187,7 +214,7 @@ def write_counters():
                         ("ReadOps", "WriteOps", "OtherOps", "ReadBytes", "WriteBytes", "OtherBytes")]
 
         kernel.GetProcessIoCounters.argtypes = (wintypes.HANDLE, ctypes.POINTER(Io))
-        for pid in processes():
+        for pid in pids():
             handle = kernel.OpenProcess(0x1000, False, pid)
             if not handle:
                 continue

@@ -211,20 +211,21 @@ class RansomwareShield:
                 restored.append(path)
             else:
                 failed.append(path)
-        for folder in {str(Path(p).parent) for p in paths}:
-            for path in self.backup.paths_under(folder):
-                if path in restored or is_canary(path):
+        cutoff = time.time() - 900
+        for path in self.backup.all_paths():
+            if path in restored or is_canary(path):
+                continue
+            try:
+                if os.stat(path).st_mtime < cutoff:
                     continue
-                try:
-                    with open(path, "rb") as stream:
-                        head = stream.read(65536)
-                except FileNotFoundError:
-                    head = None
-                except OSError:
-                    continue
-                damaged = path in self.deleted if head is None else looks_encrypted(path, head)
-                if damaged and self.backup.restore(path):
-                    restored.append(path)
+                with open(path, "rb") as stream:
+                    head = stream.read(65536)
+            except FileNotFoundError:
+                head = None
+            except OSError:
+                continue
+            if (head is None or looks_encrypted(path, head)) and self.backup.restore(path):
+                restored.append(path)
         self.recovering_until = self.clock() + 120
         for _, path, _, reason, original in evidence:
             if reason == "encrypted_copy" and original in restored:

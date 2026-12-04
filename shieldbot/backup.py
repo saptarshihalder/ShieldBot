@@ -136,6 +136,10 @@ class BackupStore:
             return [p for p, in self.db.execute("SELECT DISTINCT path FROM versions WHERE substr(path, 1, ?) = ? LIMIT ?",
                                                 (len(prefix), prefix, limit))]
 
+    def all_paths(self, limit=200000):
+        with self.lock:
+            return [p for p, in self.db.execute("SELECT DISTINCT path FROM versions LIMIT ?", (limit,))]
+
     def known(self, path):
         with self.lock:
             return self.db.execute("SELECT 1 FROM versions WHERE path = ? LIMIT 1", (str(path),)).fetchone() is not None

@@ -10,7 +10,10 @@ _COMMANDS = {
     "demo": "daemon", "alerts": "alerts", "prevalence": "prevalence", "witness-demo": "witness_demo", "review": "reality_sandbox", "preexec": "preexec",
     "service": "service", "trust-distro": "distro_trust", "static-model": "research.static_model", "recovery-drill": "research.recovery_drill", "restore": "vault", "benchmark": "benchmark", "relay": "relay",
     "export-onnx": "quantized", "updates": "updates", "windows-scan": "windows",
+    "guard": "guard", "sentinel": "guard", "autostart": "autostart", "link-check": "phishing",
+    "quarantine": "quarantine_cli",
 }
+_ENTRY = {"sentinel": "sentinel_main"}
 
 
 def main() -> None:
@@ -29,7 +32,7 @@ def main() -> None:
     if command in {"scan", "preexec", "service"} and any(
             arg.split("=")[0] in {"--clamav", "--clamd-socket", "--use-default-clamd"} for arg in sys.argv[1:]):
         raise SystemExit("Remove legacy ClamAV options. ShieldBot loads its native definitions automatically.")
-    importlib.import_module(f".{module}", __package__).main()
+    getattr(importlib.import_module(f".{module}", __package__), _ENTRY.get(command, "main"))()
 
 
 if __name__ == "__main__":
