@@ -83,6 +83,7 @@ final class AppRisk {
         if (report.trusted) return report;
         Access access = installedAccess(info);
         score(report, access, true);
+        model(report, info);
         if (report.installer == null) {
             add(report, 15, "Installed from an APK file, not an app store");
         } else if (SIDELOADERS.contains(report.installer)) {
@@ -114,7 +115,21 @@ final class AppRisk {
         report.packageName = info.packageName;
         report.label = info.applicationInfo == null ? info.packageName : String.valueOf(info.applicationInfo.loadLabel(packages));
         score(report, declaredAccess(info), false);
+        model(report, info);
         return report;
+    }
+
+    private void model(Report report, PackageInfo info) {
+        try {
+            List<String> requested = info.requestedPermissions == null ? new ArrayList<>() : Arrays.asList(info.requestedPermissions);
+            Cortex.Verdict verdict = Brain.cortex(context).app(requested);
+            if (verdict == null || verdict.level == 0) return;
+            List<String> pattern = Cortex.readable(verdict.evidence);
+            String detail = pattern.isEmpty() ? "" : " (" + String.join(", ", pattern.subList(0, Math.min(2, pattern.size()))) + ")";
+            if (verdict.level == 2) add(report, 25, "Its permissions match known Android malware" + detail);
+            else add(report, 10, "Its permissions resemble some Android malware" + detail);
+        } catch (Exception ignored) {
+        }
     }
 
     private static final class Access {
