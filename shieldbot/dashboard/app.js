@@ -18,6 +18,7 @@ const ACTIONS = {
   ransomware_file_restored: ["FILE ROLLED BACK", "amber"],
   suspicious: ["SUSPICIOUS FILE", "amber"],
   link_flagged: ["LINK FLAGGED", "amber"],
+  message_flagged: ["SCAM MESSAGE", "amber"],
   restore: ["RESTORED FROM QUARANTINE", ""],
   delete: ["DELETED FROM QUARANTINE", ""],
   definitions_updated: ["DEFINITIONS UPDATED", "on"],
@@ -110,6 +111,7 @@ function describe(entry) {
   if (entry.action === "process_blocked") return shortPath(entry.path);
   if (entry.action === "ransomware_blocked") return `${entry.files} files touched · ${entry.restored} restored · ${(entry.processes || []).length} stopped`;
   if (entry.action === "suspicious") return shortPath(entry.path) + " · score " + entry.score;
+  if (entry.action === "message_flagged") return "message judged " + entry.verdict;
   if (entry.action === "link_flagged") return entry.host + (entry.impersonates ? " · imitates " + entry.impersonates : "");
   if (entry.action?.startsWith("definitions")) return "Pack v" + entry.definition_version;
   if (entry.action === "settings_changed") return (entry.changes || []).join(", ");
@@ -188,6 +190,7 @@ function renderShield(guard) {
   const layers = LAYERS.map(([key, label]) => [label, key === "selfguard" ? Boolean(guard) : Boolean(settings[key])]);
   const active = layers.filter(([, on]) => on).length;
   text("layer-count", active);
+  if (state.ai) text("ai-pill", state.ai.installed ? "QWEN3.5-0.8B · READY" : "FAST MODELS · AI PACK NOT INSTALLED");
   text("layers-summary", `${active}/${layers.length} ACTIVE`);
   const glyphs = byId("glyphs");
   if (glyphs.children.length !== 24) glyphs.replaceChildren(...Array.from({ length: 24 }, () => el("i")));
@@ -535,17 +538,36 @@ document.querySelectorAll("[data-qfilter]").forEach((button) => {
 });
 byId("link-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const button = byId("ask-button");
+  button.disabled = true;
+  button.textContent = "THINKING…";
   try {
-    const result = await api("link", { url: byId("link").value });
+    const result = await api("ask", { text: byId("link").value });
     const box = byId("link-result");
     box.hidden = false;
     box.className = "link-result " + result.verdict;
     text("link-verdict", result.verdict.toUpperCase() + ".");
-    text("link-host", (result.host || result.url) + (result.impersonates ? " · imitates " + result.impersonates.toUpperCase() : "") + " · score " + result.score);
-    byId("link-reasons").replaceChildren(...(result.indicators.length ? result.indicators : [{ indicator: "no_warning_signs" }])
+    if (result.kind === "message") {
+      text("link-host", "MESSAGE" + (result.links.length ? " · " + result.links.length + " LINK" + (result.links.length > 1 ? "S" : "") + " CHECKED" : ""));
+    } else {
+      text("link-host", (result.host || result.url) + (result.impersonates ? " · imitates " + result.impersonates.toUpperCase() : "") + " · score " + result.score);
+    }
+    const model = result.model || {};
+    text("ai-line", model.used ? `QWEN3.5-0.8B ON THIS DEVICE · ${Math.round((model.probability || 0) * 100)}% RISK` : "FAST MODELS ONLY · INSTALL THE AI MODEL FOR A DEEPER CHECK");
+    byId("ai-explanation").hidden = !result.explanation;
+    text("ai-explanation", result.explanation || "");
+    byId("ai-advice").hidden = !result.advice;
+    text("ai-advice", result.advice || "");
+    const reasons = result.kind === "message"
+      ? result.reasons.map((reason) => ({ indicator: reason }))
+      : result.indicators;
+    byId("link-reasons").replaceChildren(...(reasons.length ? reasons : [{ indicator: "no_warning_signs" }])
       .map((i) => el("li", null, i.indicator.replaceAll("_", " ") + (i.detail ? " — " + i.detail : ""))));
   } catch (error) {
     notice(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "CHECK ↗";
   }
 });
 byId("folder-form").addEventListener("submit", (event) => {

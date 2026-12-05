@@ -152,17 +152,18 @@
 
     <section class="view" id="view-web" hidden>
       <article class="panel">
-        <div class="panel-head"><h2 class="dot-font">WEB GUARD</h2><span class="pill ghost mono">OFFLINE LINK ENGINE</span></div>
+        <div class="panel-head"><h2 class="dot-font">ASK SHIELDBOT</h2><span class="pill ghost mono" id="ai-pill">AI MODEL —</span></div>
         <form class="path-form" id="link-form">
-          <label for="link" class="mono">PASTE A LINK FROM A MESSAGE OR EMAIL</label>
-          <div class="field-row">
-            <input id="link" autocomplete="off" spellcheck="false" placeholder="https://">
-            <button class="button red" type="submit">CHECK ↗</button>
-          </div>
+          <label for="link" class="mono">PASTE A LINK, TEXT MESSAGE OR EMAIL</label>
+          <textarea id="link" rows="4" autocomplete="off" spellcheck="false" placeholder="https://… or the whole message"></textarea>
+          <div class="field-row"><button class="button red" type="submit" id="ask-button">CHECK ↗</button></div>
         </form>
         <div class="link-result" id="link-result" hidden>
           <h3 class="dot-font" id="link-verdict"></h3>
           <p class="mono" id="link-host"></p>
+          <p class="mono ai-line" id="ai-line"></p>
+          <p class="explanation" id="ai-explanation" hidden></p>
+          <p class="advice" id="ai-advice" hidden></p>
           <ul id="link-reasons"></ul>
         </div>
       </article>

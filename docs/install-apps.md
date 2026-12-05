@@ -6,6 +6,8 @@ Download `ShieldBot.exe` and double-click it. Protection starts and the console 
 
 Open **Settings** and choose **Start with this device** so protection returns after each sign-in. Programs, downloads and changes in your protected folders are checked from then on. Use **Stop protection** in Settings to turn it off; closing the window leaves protection running.
 
+For the AI model, download `ShieldBot-AI-Model.zip` (about 600 MB) and keep it next to `ShieldBot.exe` or in Downloads. ShieldBot checks the files against their manifest and installs the model on the next start. **Ask ShieldBot** in the console then shows **QWEN3.5-0.8B · READY**. Without the pack, links and messages are still checked by the rules and the fast models.
+
 ## Linux
 
 On Ubuntu 24.04 x64, run these commands in the download folder.
@@ -16,6 +18,8 @@ chmod +x ShieldBot-linux-x64
 ```
 
 **Start with this device** installs a systemd user unit, or an XDG autostart entry where systemd is not available. Desktop alerts use `notify-send`.
+
+Install the AI model the same way as on Windows, or with `shieldbot model install ShieldBot-AI-Model.zip`. It goes to `~/.local/share/shieldbot/models`.
 
 **Full scan** reads every regular file on fixed and removable drives, whatever its size. Archive members are unpacked within limits on size, nesting and entry count, and anything that cannot be fully read is listed as incomplete. **Cancel scan** stops at the next file.
 
@@ -33,7 +37,9 @@ Protection shows as a quiet status notification and restarts after a reboot. Con
 
 Every app you install or update is checked automatically, and **Apps** checks everything already installed. Flagged apps show why they were flagged and offer **Uninstall**.
 
-Share a link from any app to ShieldBot, or paste it into **Links**, to check it for brand impersonation without sending it anywhere. The app has no internet permission.
+Share a link or a message from any app to ShieldBot, or paste it into **Ask**, to have it checked by the rules, the fast models and the bundled Qwen3.5-0.8B model. When something is flagged, ShieldBot says in one sentence what the scam is after and what to do. The app has no internet permission.
+
+**Turn on message shield** under **Ask** lets ShieldBot read message notifications. Every incoming SMS, WhatsApp, Telegram, Signal and email notification is checked on the phone. A likely scam raises an alert that explains it. Message text is never stored; the journal keeps only the app name and the verdict. The AI model loads only when a message needs a closer look and is unloaded again after two minutes.
 
 ## Browser extension
 

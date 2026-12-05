@@ -23,7 +23,6 @@ import android.os.storage.StorageVolume;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.format.DateUtils;
-import android.util.Patterns;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -57,7 +56,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
 
 public final class MainActivity extends Activity {
     private static final int PICK = 10;
@@ -71,7 +69,7 @@ public final class MainActivity extends Activity {
     private static final int LINE = 0xFF222222;
     private static final int PANEL = 0xFF0B0B0B;
     private static final String[] TABS = {"shield", "scan", "apps", "vault", "links"};
-    private static final String[] TAB_LABELS = {"SHIELD", "SCAN", "APPS", "VAULT", "LINKS"};
+    private static final String[] TAB_LABELS = {"SHIELD", "SCAN", "APPS", "VAULT", "ASK"};
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final AtomicBoolean cancelled = new AtomicBoolean();
@@ -195,8 +193,7 @@ public final class MainActivity extends Activity {
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
             String text = intent.getStringExtra(Intent.EXTRA_TEXT);
             if (text != null) {
-                Matcher matcher = Patterns.WEB_URL.matcher(text);
-                pendingLink = matcher.find() ? matcher.group() : text.trim();
+                pendingLink = text.trim();
                 target = "links";
             }
         }
@@ -437,8 +434,8 @@ public final class MainActivity extends Activity {
         }
         primary.setText(!on ? "TURN ON PROTECTION" : !files ? "ALLOW FILE PROTECTION ↗" : "QUICK FULL SCAN ↗");
         int active = 0;
-        boolean[] states = {on && files, on, true, true, prefs.getBoolean("enabled", false), notify};
-        String[] names = {"FILES", "APP WATCH", "VAULT", "LINKS", "BOOT", "ALERTS"};
+        boolean[] states = {on && files, on, true, MessageGuard.enabled(this), prefs.getBoolean("enabled", false), notify};
+        String[] names = {"FILES", "APP WATCH", "VAULT", "MESSAGES", "BOOT", "ALERTS"};
         StringBuilder legend = new StringBuilder();
         for (int i = 0; i < states.length; i++) {
             if (states[i]) active++;
@@ -533,6 +530,8 @@ public final class MainActivity extends Activity {
             case "restore": title = "RESTORED FROM VAULT"; detail = shortPath(detail); break;
             case "delete": title = "DELETED FROM VAULT"; detail = shortPath(detail); break;
             case "link_flagged": title = "LINK FLAGGED"; color = AMBER; detail = entry.optString("host"); break;
+            case "message_flagged": title = "SCAM MESSAGE"; color = "dangerous".equals(entry.optString("verdict")) ? RED : AMBER;
+                detail = entry.optString("app") + (entry.optBoolean("ai") ? " · AI CHECKED" : ""); break;
             case "scan_complete": title = "SCAN COMPLETE"; color = WHITE; detail = entry.optLong("files") + " files · " + entry.optLong("threats") + " threats"; break;
             case "protection_started": title = "PROTECTION STARTED"; color = WHITE; detail = entry.optBoolean("file_access") ? "Files and apps" : "Apps only"; break;
             case "protection_stopped": title = "PROTECTION STOPPED"; color = AMBER; detail = ""; break;
@@ -919,71 +918,128 @@ public final class MainActivity extends Activity {
 
     private void buildLinks() {
         LinearLayout panel = panel(true);
-        LinearLayout head = sectionHead(panel, "LINK CHECK");
-        head.addView(pill("OFFLINE", false));
-        TextView lead = sans("Paste a link from a message, email or QR code — or share it to ShieldBot from any app. It is checked on this phone for brand impersonation, lookalike and homograph domains, and known scam hosts.", 14, MUTED);
+        LinearLayout head = sectionHead(panel, "ASK SHIELDBOT");
+        head.addView(pill(Brain.installed(this) ? "AI · ON DEVICE" : "FAST MODELS", false));
+        TextView lead = sans("Paste a link, text message or email — or share it to ShieldBot from any app. Rules, fast models and the on-device AI model judge it together. Nothing leaves this phone.", 14, MUTED);
         lead.setPadding(0, 0, 0, dp(10));
         panel.addView(lead);
         EditText input = new EditText(this);
-        input.setHint("https://");
+        input.setHint("https://… or the whole message");
         input.setHintTextColor(0xFF555555);
         input.setTextColor(WHITE);
-        input.setTypeface(Typeface.MONOSPACE);
         input.setTextSize(14);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setImeOptions(EditorInfo.IME_ACTION_GO);
-        input.setPadding(dp(18), 0, dp(18), 0);
-        input.setBackground(shape(0xFF050505, 999, 0xFF2A2A2A));
-        panel.addView(input, new LinearLayout.LayoutParams(-1, dp(52)));
+        input.setMinLines(3);
+        input.setMaxLines(8);
+        input.setGravity(android.view.Gravity.TOP);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setPadding(dp(18), dp(14), dp(18), dp(14));
+        input.setBackground(shape(0xFF050505, 20, 0xFF2A2A2A));
+        panel.addView(input, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout result = new LinearLayout(this);
         result.setOrientation(LinearLayout.VERTICAL);
-        Runnable check = () -> renderLink(result, input.getText().toString());
-        panel.addView(button("CHECK ↗", "red", view -> check.run()), buttonParams());
-        input.setOnEditorActionListener((view, action, event) -> {
-            check.run();
-            return true;
-        });
+        TextView ask = button("CHECK ↗", "red", null);
+        ask.setOnClickListener(view -> judge(result, ask, input.getText().toString()));
+        panel.addView(ask, buttonParams());
         LinearLayout.LayoutParams resultParams = new LinearLayout.LayoutParams(-1, -2);
         resultParams.topMargin = dp(12);
         panel.addView(result, resultParams);
         if (pendingLink != null) {
             input.setText(pendingLink);
             pendingLink = null;
-            check.run();
+            judge(result, ask, input.getText().toString());
         }
-        LinearLayout help = panel(false);
-        sectionHead(help, "ON A COMPUTER");
-        help.addView(sans("The ShieldBot browser extension for Chrome, Edge, Brave and Firefox replaces impersonation pages with a warning and covers password fields on suspicious sites.", 13, MUTED));
+        LinearLayout shield = panel(false);
+        LinearLayout shieldHead = sectionHead(shield, "SCAM MESSAGE SHIELD");
+        boolean listening = MessageGuard.enabled(this);
+        shieldHead.addView(pill(listening ? "ON" : "OFF", !listening));
+        SharedPreferences counts = getSharedPreferences("messages", MODE_PRIVATE);
+        shield.addView(sans(listening
+            ? "Incoming SMS, WhatsApp, Telegram, email and other chat notifications are checked on this phone the moment they arrive. "
+                + counts.getLong("checked", 0) + " checked · " + counts.getLong("flagged", 0) + " flagged."
+            : "Let ShieldBot read message notifications so it can warn you about scam texts, fake delivery fees, KYC and OTP fraud as they arrive. Messages are checked on this phone and never stored or sent anywhere.", 13, MUTED));
+        if (!listening) {
+            shield.addView(button("TURN ON MESSAGE SHIELD ↗", "white", view ->
+                startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))), buttonParams());
+        }
+        LinearLayout model = panel(false);
+        LinearLayout modelHead = sectionHead(model, "AI MODEL");
+        modelHead.addView(pill(Brain.installed(this) ? "QWEN3.5-0.8B" : "NOT IN THIS BUILD", !Brain.installed(this)));
+        model.addView(sans(Brain.installed(this)
+            ? "An 873-million-parameter language model runs on this phone with security heads trained on real scam texts, phishing sites and Android malware. It loads only when a message or link needs a closer look, and explains its verdict in plain words."
+            : "This build has the fast on-device models only. The full ShieldBot APK also bundles the 873-million-parameter Qwen3.5-0.8B model for deeper checks and plain-language explanations.", 13, MUTED));
     }
 
-    private void renderLink(LinearLayout box, String url) {
+    private void judge(LinearLayout box, TextView button, String text) {
+        if (text.trim().isEmpty()) return;
         box.removeAllViews();
-        if (url.trim().isEmpty()) return;
-        try {
-            Links links = new Links(new JSONObject(Definitions.asset(this, "brands.json")));
-            Links.Result result = links.check(url);
-            boolean danger = result.verdict.equals("dangerous");
-            boolean warn = result.verdict.equals("suspicious");
-            int color = danger ? RED : warn ? AMBER : WHITE;
-            box.setPadding(dp(16), dp(16), dp(16), dp(16));
-            box.setBackground(shape(danger ? 0xFF140505 : 0xFF080808, 18, danger ? 0xFF5B1E1E : LINE));
-            DotText verdict = new DotText(this, 4.5f);
-            verdict.set(new String[]{(danger ? "DANGEROUS" : warn ? "SUSPICIOUS" : "LOOKS SAFE") + "."}, new int[]{color});
-            box.addView(verdict, new LinearLayout.LayoutParams(-1, -2));
-            String host = result.host == null ? result.url : result.host;
-            TextView meta = mono(host + (result.impersonates != null ? " · IMITATES " + result.impersonates.toUpperCase(Locale.ROOT) : "")
-                + " · SCORE " + result.score, 11, WHITE, false);
-            meta.setPadding(0, dp(12), 0, dp(6));
-            box.addView(meta);
-            if (result.indicators.isEmpty()) box.addView(sans("No warning signs found. Stay careful with any page that asks for passwords or OTPs.", 13, MUTED));
-            for (Links.Indicator indicator : result.indicators) box.addView(sans("• " + indicator.describe(), 13, 0xFFCFCFCF));
-            if (!result.verdict.equals("safe")) {
-                Journal.get(this).record("link_flagged", "host", host, "verdict", result.verdict,
-                    "impersonates", result.impersonates == null ? JSONObject.NULL : result.impersonates);
+        button.setEnabled(false);
+        button.setText(Brain.installed(this) ? "THINKING…" : "CHECKING…");
+        worker.execute(() -> {
+            Brain.Judgement judgement = null;
+            String failure = null;
+            try {
+                judgement = Brain.looksLikeLink(text) ? Brain.link(this, text.trim(), true, true) : Brain.message(this, text, true, true);
+            } catch (Throwable error) {
+                failure = error.getMessage();
             }
-        } catch (Exception error) {
-            box.addView(sans("Could not check this link.", 14, RED));
+            Brain.Judgement done = judgement;
+            String problem = failure;
+            runOnUiThread(() -> {
+                button.setEnabled(true);
+                button.setText("CHECK ↗");
+                if (done == null) {
+                    box.addView(sans("Could not check this" + (problem == null ? "." : ": " + problem), 14, RED));
+                    return;
+                }
+                renderJudgement(box, done);
+            });
+        });
+    }
+
+    private void renderJudgement(LinearLayout box, Brain.Judgement judgement) {
+        boolean danger = judgement.level == 2;
+        boolean warn = judgement.level == 1;
+        int color = danger ? RED : warn ? AMBER : WHITE;
+        box.setPadding(dp(16), dp(16), dp(16), dp(16));
+        box.setBackground(shape(danger ? 0xFF140505 : 0xFF080808, 18, danger ? 0xFF5B1E1E : LINE));
+        DotText verdict = new DotText(this, 4.5f);
+        String word = danger ? (judgement.kind.equals("message") ? "SCAM" : "DANGEROUS") : warn ? "SUSPICIOUS" : "LOOKS SAFE";
+        verdict.set(new String[]{word + "."}, new int[]{color});
+        box.addView(verdict, new LinearLayout.LayoutParams(-1, -2));
+        String meta = judgement.kind.equals("link") ? judgement.title + " · SCORE " + judgement.link.score : "MESSAGE";
+        TextView metaView = mono(meta, 11, WHITE, false);
+        metaView.setPadding(0, dp(12), 0, dp(2));
+        box.addView(metaView);
+        String engine = judgement.deep
+            ? String.format(Locale.ROOT, "QWEN3.5-0.8B ON THIS PHONE · %d%% RISK", Math.round(judgement.probability * 100))
+            : "FAST MODELS" + (judgement.probability >= 0 ? String.format(Locale.ROOT, " · %d%% RISK", Math.round(judgement.probability * 100)) : "");
+        TextView engineView = mono(engine, 10, MUTED, false);
+        engineView.setPadding(0, 0, 0, dp(8));
+        box.addView(engineView);
+        if (judgement.explanation != null && !judgement.explanation.isEmpty()) {
+            TextView explanation = sans(judgement.explanation, 16, WHITE);
+            explanation.setPadding(0, dp(4), 0, dp(8));
+            box.addView(explanation);
+        }
+        if (judgement.advice != null) {
+            TextView advice = sans(judgement.advice, 13, WHITE);
+            advice.setPadding(dp(12), dp(10), dp(12), dp(10));
+            advice.setBackground(shape(0xFF0D0D0D, 10, danger ? 0xFF5B1E1E : LINE));
+            LinearLayout.LayoutParams adviceParams = new LinearLayout.LayoutParams(-1, -2);
+            adviceParams.bottomMargin = dp(10);
+            box.addView(advice, adviceParams);
+        }
+        if (judgement.reasons.isEmpty()) {
+            box.addView(sans("No warning signs found. Stay careful with anything that asks for passwords, OTPs or payment.", 13, MUTED));
+        }
+        for (String reason : judgement.reasons) box.addView(sans("• " + reason, 13, 0xFFCFCFCF));
+        if (judgement.level > 0) {
+            if (judgement.kind.equals("link")) {
+                Journal.get(this).record("link_flagged", "host", judgement.link.host == null ? judgement.link.url : judgement.link.host,
+                    "verdict", Brain.LEVELS[judgement.level], "impersonates", judgement.link.impersonates == null ? JSONObject.NULL : judgement.link.impersonates);
+            } else {
+                Journal.get(this).record("message_flagged", "app", "Pasted by you", "verdict", Brain.LEVELS[judgement.level], "ai", judgement.deep);
+            }
         }
     }
 

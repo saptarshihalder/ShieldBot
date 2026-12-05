@@ -15,7 +15,7 @@ install -d "$staging/DEBIAN" "$staging/usr/bin" \
     "$staging/lib/systemd/system" "$staging/etc/default" "$staging/usr/share/shieldbot"
 cat > "$staging/DEBIAN/control" <<'CONTROL'
 Package: shieldbot
-Version: 0.7.0
+Version: 0.8.0
 Architecture: all
 Maintainer: Saptarshi Halder <62690091+saptarshihalder@users.noreply.github.com>
 Depends: python3 (>= 3.11), python3-numpy, python3-aiohttp, python3-cryptography (>= 40)

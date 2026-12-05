@@ -61,10 +61,21 @@ class Dashboard:
                           definitions=self.pack.version, signatures=len(self.pack.hashes),
                           watch_available=self.watch_available, jobs=self.jobs.copy(),
                           counts=dict(self.counts), events=list(self.events))
+        result["ai"] = self.ai_status()
         if self.guard is not None:
             result["guard"] = self.guard.status()
             result["journal"] = list(self.guard.events)[:60]
         return result
+
+    def ai_status(self):
+        from . import analyst
+
+        now = time.monotonic()
+        if now - getattr(self, "_ai_checked", -60) > 30:
+            self._ai_checked = now
+            self._ai = analyst.status()
+            analyst.release()
+        return self._ai
 
     def require_guard(self):
         if self.guard is None:
@@ -72,6 +83,17 @@ class Dashboard:
         return self.guard
 
     def action(self, endpoint, data):
+        if endpoint == "ask":
+            from .ensemble import judge
+
+            value = data.get("text")
+            if not isinstance(value, str) or not 0 < len(value.strip()) <= 8000:
+                raise ValueError("Paste a link or a message to check.")
+            result = judge(value)
+            if self.guard is not None and result["verdict"] != "safe":
+                self.guard.journal.record("message_flagged" if result.get("kind") == "message" else "link_flagged",
+                                          host=result.get("host"), verdict=result["verdict"], impersonates=result.get("impersonates"))
+            return result
         if endpoint == "link":
             from .phishing import check
 
@@ -371,6 +393,25 @@ def running_instance(directory):
         return None
 
 
+def adopt_model(guard=None):
+    from . import analyst, model_store
+
+    if analyst.locate() is not None:
+        return
+    places = [Path(sys.executable).resolve().parent] if getattr(sys, "frozen", False) else []
+    places.append(Path.home() / "Downloads")
+    for place in places:
+        pack = place / "ShieldBot-AI-Model.zip"
+        if pack.is_file():
+            try:
+                result = model_store.install(pack)
+            except (OSError, ValueError):
+                continue
+            if guard is not None:
+                guard.journal.record("ai_model_installed", path=result["installed"])
+            return
+
+
 def serve(*, background=False, sentinel=0, default=None):
     from .guard import Guard, harden_process, start_sentinel, stop_marker
     from .reputation import private_directory, state_root
@@ -386,6 +427,7 @@ def serve(*, background=False, sentinel=0, default=None):
     stop_marker(directory).unlink(missing_ok=True)
     guard = Guard(directory)
     guard.start()
+    threading.Thread(target=adopt_model, args=(guard,), daemon=True).start()
     dashboard = Dashboard(Path(default or Path.home() / "Downloads").expanduser().absolute(), guard)
     stop = threading.Event()
     with DashboardServer(dashboard) as server:
