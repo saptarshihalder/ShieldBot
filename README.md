@@ -25,6 +25,16 @@ ShieldBot runs its AI on the device. Nothing is sent to a server.
 
 Every message and link goes through the rules and the reflex models. Anything that looks unusual is passed to the analyst. The analyst reads the content in context, in any language it knows, and its score is fused with the reflex score using weights fitted on held-out data. When something is flagged, the analyst writes one sentence on what the scam is trying to make you do. The advice shown next to it is fixed wording, so a small model can never tell anyone to click a link.
 
+Measured on held-out data, with the warning threshold set on a separate calibration split:
+
+| Check | Fast models alone | Fast models with Qwen3.5-0.8B | Strict level with Qwen3.5-0.8B |
+|---|---|---|---|
+| Scam messages (real smishing reports) | 74.3% caught at 1.6% | 76.4% caught at 1.9% | 46.7% caught at 0.17% |
+| Phishing hosts (before the rule checks) | 61.7% caught at 0.6% | 65.4% caught at 0.8% | 52.7% caught with no false alarms in the sample |
+| Android malware by permissions | 76.3% caught at 0.7% | 77.0% caught at 0.7% | 75.6% caught at 0.37% |
+
+At a 1% false-alarm budget the gain on messages is larger: 66.0% caught with the analyst against 54.8% without it. Pasted messages warn at the 2% budget. The message shield on Android only raises an alert at the strict level. The rules add brand, lookalike and link checks on top of these figures.
+
 Each model is measured on data it never saw during training, at a fixed false-alarm budget. The current figures are stored in `shieldbot/data/cortex.json` and `shieldbot/data/analyst.json` and are shown by `shieldbot model status`. Training is reproducible with `python -m shieldbot.research.cortex_train` and `python -m shieldbot.research.analyst_train`. The data comes from the PhiUSIIL phishing URL dataset, the Tranco list, the Scam Shield message collection (IMC 2025 smishing reports, Mishra and Soni, NCSU, Nazario and Enron-Spam) and the NATICUSdroid Android permissions dataset.
 
 The Android APK bundles the model. On Windows and Linux, put `ShieldBot-AI-Model.zip` next to the app or in Downloads and it is installed on the next start, or run `shieldbot model install`. `shieldbot ask "message or link"` checks something from a terminal. The pack is built by `python -m shieldbot.research.model_pack --fetch` from a pinned commit of the published ONNX export, and every file is checked against a SHA-256 manifest before it is loaded.

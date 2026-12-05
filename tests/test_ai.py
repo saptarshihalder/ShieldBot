@@ -96,3 +96,13 @@ def test_model_status_reports_the_bundled_model(monkeypatch, tmp_path):
     status = analyst.status()
     assert status["model"] == "Qwen3.5-0.8B" and status["parameters"] > 800_000_000
     assert status["installed"] is False
+
+
+def test_analyst_heads_are_trained_and_fused_with_the_fast_models():
+    heads = analyst.heads()
+    assert set(heads) == {"message", "link", "app"}
+    for kind, head in heads.items():
+        fusion = head["fusion"]
+        assert fusion["block"] > fusion["warn"]
+        assert fusion["metrics"]["block"]["false_alarms"] <= 0.01, kind
+        assert fusion["metrics"]["warn"]["detected"] >= fusion["metrics"]["reflex_only"]["detected"] - 0.01, kind

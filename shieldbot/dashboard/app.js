@@ -553,7 +553,8 @@ byId("link-form").addEventListener("submit", async (event) => {
       text("link-host", (result.host || result.url) + (result.impersonates ? " · imitates " + result.impersonates.toUpperCase() : "") + " · score " + result.score);
     }
     const model = result.model || {};
-    text("ai-line", model.used ? `QWEN3.5-0.8B ON THIS DEVICE · ${Math.round((model.probability || 0) * 100)}% RISK` : "FAST MODELS ONLY · INSTALL THE AI MODEL FOR A DEEPER CHECK");
+    const risk = { safe: "LOW", suspicious: "ELEVATED", dangerous: "HIGH" }[result.verdict];
+    text("ai-line", (model.used ? "QWEN3.5-0.8B ON THIS DEVICE" : "FAST MODELS ONLY · INSTALL THE AI MODEL FOR A DEEPER CHECK") + " · RISK " + risk);
     byId("ai-explanation").hidden = !result.explanation;
     text("ai-explanation", result.explanation || "");
     byId("ai-advice").hidden = !result.advice;

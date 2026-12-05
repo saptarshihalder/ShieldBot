@@ -135,7 +135,7 @@ def main():
     for kind in ("message", "link", "app"):
         path = args.cache / (kind + ".npz")
         if path.exists():
-            heads[kind] = fit_head(path, kind)
+            heads[kind] = fit_head(path, kind, warn_fpr=0.02 if kind == "message" else 0.01)
     sources = dict(message="Scam Shield (CC BY 4.0): IMC 2025 smishing reports, Mishra and Soni, NCSU, Nazario and Enron-Spam",
                    link="PhiUSIIL Phishing URL Dataset (UCI, CC BY 4.0) and the Tranco list",
                    app="NATICUSdroid Android Permissions Dataset (UCI, CC BY 4.0)")

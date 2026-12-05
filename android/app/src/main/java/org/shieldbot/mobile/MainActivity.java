@@ -1010,9 +1010,8 @@ public final class MainActivity extends Activity {
         TextView metaView = mono(meta, 11, WHITE, false);
         metaView.setPadding(0, dp(12), 0, dp(2));
         box.addView(metaView);
-        String engine = judgement.deep
-            ? String.format(Locale.ROOT, "QWEN3.5-0.8B ON THIS PHONE · %d%% RISK", Math.round(judgement.probability * 100))
-            : "FAST MODELS" + (judgement.probability >= 0 ? String.format(Locale.ROOT, " · %d%% RISK", Math.round(judgement.probability * 100)) : "");
+        String engine = (judgement.deep ? "QWEN3.5-0.8B ON THIS PHONE" : "FAST MODELS") + " · RISK "
+            + (danger ? "HIGH" : warn ? "ELEVATED" : "LOW");
         TextView engineView = mono(engine, 10, MUTED, false);
         engineView.setPadding(0, 0, 0, dp(8));
         box.addView(engineView);
