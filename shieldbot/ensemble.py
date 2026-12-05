@@ -97,7 +97,7 @@ def judge_message(text, deep=True, explain=True):
     level, probability = fuse("message", reflex, deep_result)
     reasons = []
     if reflex and level:
-        reasons.extend(cortex.readable(reflex["evidence"]))
+        reasons.extend(cortex.reasons(reflex["evidence"]))
     worst = max((_LEVELS.index(link["verdict"]) for link in links), default=0)
     for link in links:
         if link["verdict"] != "safe":

@@ -256,4 +256,16 @@ final class Cortex {
         }
         return shown;
     }
+
+    static List<String> reasons(List<String> evidence) {
+        List<String> flags = new ArrayList<>();
+        List<String> words = new ArrayList<>();
+        for (String token : evidence) {
+            String value = readable(java.util.Collections.singletonList(token)).get(0);
+            if (token.startsWith("has:")) flags.add(value);
+            else if (!value.startsWith("<") && !words.contains("\"" + value + "\"")) words.add("\"" + value + "\"");
+        }
+        if (!words.isEmpty()) flags.add("wording such as " + String.join(", ", words.subList(0, Math.min(3, words.size()))));
+        return flags;
+    }
 }

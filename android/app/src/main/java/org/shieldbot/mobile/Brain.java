@@ -123,7 +123,7 @@ final class Brain {
         Analyst model = deep ? analyst(context) : null;
         Analyst.Assessment assessment = model == null ? null : model.assess("message", text);
         int level = fuse("message", reflex, assessment, judgement);
-        if (level > 0 && reflex != null) judgement.reasons.addAll(Cortex.readable(reflex.evidence));
+        if (level > 0 && reflex != null) judgement.reasons.addAll(Cortex.reasons(reflex.evidence));
         Matcher matcher = LINKS.matcher(text);
         int found = 0;
         while (matcher.find() && found++ < 5) {

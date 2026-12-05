@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import analyst as runtime
+from .. import cortex
 from .cortex_train import app_rows, host_rows, measure, message_rows, split_of
 
 
@@ -41,7 +42,7 @@ def extract(model, kind, rows, output):
     np.savez(output, keys=np.asarray(keys), vectors=np.asarray(vectors), labels=np.asarray(labels))
 
 
-def fit_head(path, warn_fpr=0.01, block_fpr=0.001):
+def fit_head(path, kind, warn_fpr=0.01, block_fpr=0.001):
     from sklearn.linear_model import LogisticRegression
 
     stored = np.load(path, allow_pickle=False)
@@ -72,7 +73,29 @@ def fit_head(path, warn_fpr=0.01, block_fpr=0.001):
                    warn=measure(tested, labels[test], warn), block=measure(tested, labels[test], block))
     print(path.stem, json.dumps(metrics), flush=True)
     encode = lambda array: base64.b64encode(np.asarray(array, dtype=np.float32).tobytes()).decode("ascii")
-    return dict(mean=encode(mean), scale=encode(scale), weights=encode(model.coef_[0]), bias=float(model.intercept_[0]),
+    head = dict(mean=encode(mean), scale=encode(scale), weights=encode(model.coef_[0]), bias=float(model.intercept_[0]),
+                warn=float(warn), block=float(block), metrics=metrics)
+    deep = standard @ model.coef_[0] + model.intercept_[0]
+    head["fusion"] = fuse(kind, [json.loads(key)[0] for key in stored["keys"]], deep, labels, calibration, test, warn_fpr, block_fpr)
+    return head
+
+
+def fuse(kind, items, deep, labels, calibration, test, warn_fpr, block_fpr):
+    from sklearn.linear_model import LogisticRegression
+
+    reflex_head = cortex.head("host" if kind == "link" else kind)
+    reflex = np.asarray([reflex_head.evaluate(item)["raw"] * reflex_head.scale for item in items])
+    pair = np.stack([reflex, deep], axis=1)
+    stacker = LogisticRegression(C=1.0, class_weight="balanced").fit(pair[calibration], labels[calibration])
+    fused = pair @ stacker.coef_[0] + stacker.intercept_[0]
+    benign = fused[calibration & (labels == 0)]
+    warn, block = threshold_float(benign, warn_fpr), threshold_float(benign, block_fpr)
+    block = max(block, warn + 1e-3)
+    reflex_warn = threshold_float(reflex[calibration & (labels == 0)], warn_fpr)
+    metrics = dict(warn=measure(fused[test], labels[test], warn), block=measure(fused[test], labels[test], block),
+                   reflex_only=measure(reflex[test], labels[test], reflex_warn))
+    print(kind, "fusion", json.dumps(metrics), flush=True)
+    return dict(reflex=float(stacker.coef_[0][0]), analyst=float(stacker.coef_[0][1]), bias=float(stacker.intercept_[0]),
                 warn=float(warn), block=float(block), metrics=metrics)
 
 
@@ -112,7 +135,7 @@ def main():
     for kind in ("message", "link", "app"):
         path = args.cache / (kind + ".npz")
         if path.exists():
-            heads[kind] = fit_head(path)
+            heads[kind] = fit_head(path, kind)
     sources = dict(message="Scam Shield (CC BY 4.0): IMC 2025 smishing reports, Mishra and Soni, NCSU, Nazario and Enron-Spam",
                    link="PhiUSIIL Phishing URL Dataset (UCI, CC BY 4.0) and the Tranco list",
                    app="NATICUSdroid Android Permissions Dataset (UCI, CC BY 4.0)")

@@ -173,3 +173,16 @@ def readable(evidence):
         if value not in shown:
             shown.append(value)
     return shown[:4]
+
+
+def reasons(evidence):
+    flags, words = [], []
+    for token in evidence:
+        value = readable([token])[0]
+        if token.startswith("has:"):
+            flags.append(value)
+        elif not value.startswith("<") and '"' + value + '"' not in words:
+            words.append('"' + value + '"')
+    if words:
+        flags.append("wording such as " + ", ".join(words[:3]))
+    return flags
