@@ -79,7 +79,6 @@ jobs:
       - name: Build Android APK
         run: |
           unzip -q "$RUNNER_TEMP/ShieldBot-AI-Model.zip" -d "$RUNNER_TEMP/model"
-          export SHIELDBOT_MODEL_PACK="$RUNNER_TEMP/model/qwen3.5-0.8b"
           curl -fLsS --retry 3 https://services.gradle.org/distributions/gradle-8.11.1-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           printf '%s  %s\n' f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6 "$RUNNER_TEMP/gradle.zip" | sha256sum -c
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
@@ -92,9 +91,7 @@ jobs:
           mv "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < <(yes) >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
-          "$RUNNER_TEMP/gradle-8.11.1/bin/gradle" --project-dir android --no-daemon assembleRelease
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           if [ -n "$KEYSTORE" ]; then
             printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
           else
@@ -104,11 +101,23 @@ jobs:
               -validity 9000 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=ShieldBot build" -noprompt
           fi
           export KEYSTORE_PASSWORD
-          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out ShieldBot-Android.apk "$RUNNER_TEMP/aligned.apk"
+          build() {
+            "$RUNNER_TEMP/gradle-8.11.1/bin/gradle" --project-dir android --no-daemon assembleRelease
+            "$tools/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+            "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$1" "$RUNNER_TEMP/aligned.apk"
+            "$tools/apksigner" verify --print-certs "$1"
+            "$tools/aapt" dump badging "$1"
+          }
+          build ShieldBot-Android-lite.apk
+          if unzip -l ShieldBot-Android-lite.apk | grep 'assets/models/' > /dev/null; then
+            echo "The lite APK must not contain the model" >&2
+            exit 1
+          fi
+          export SHIELDBOT_MODEL_PACK="$RUNNER_TEMP/model/qwen3.5-0.8b"
+          build ShieldBot-Android.apk
+          unzip -v ShieldBot-Android.apk | grep 'assets/models/qwen3.5-0.8b/onnx/analyst_q4.onnx' | grep Stored
           rm -f "$RUNNER_TEMP/release.jks"
-          "$tools/apksigner" verify --print-certs ShieldBot-Android.apk
-          "$tools/aapt" dump badging ShieldBot-Android.apk
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -117,6 +126,11 @@ jobs:
         with:
           name: ShieldBot-Android.apk
           path: ShieldBot-Android.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ShieldBot-Android-lite.apk
+          path: ShieldBot-Android-lite.apk
           if-no-files-found: error
 
   extension:
@@ -153,5 +167,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "ShieldBot ${GITHUB_REF_NAME#portable-v} desktop and Android apps" \
-            --notes "Windows EXE, Ubuntu 24.04 x64 launcher, Android APK with the on-device Qwen3.5-0.8B security model, the AI model pack for the desktop apps, and the browser extension for Chrome, Edge, Brave and Firefox. Put ShieldBot-AI-Model.zip next to the desktop app, or run shieldbot model install. See docs/install-apps.md." \
-            ShieldBot.exe ShieldBot-linux-x64 ShieldBot-Android.apk ShieldBot-AI-Model.zip ShieldBot-browser-extension.zip
+            --notes "Windows EXE, Ubuntu 24.04 x64 launcher, Android APK with the on-device Qwen3.5-0.8B security model, a 47 MB Android APK that adds the model later, the AI model pack, and the browser extension for Chrome, Edge, Brave and Firefox. Put ShieldBot-AI-Model.zip next to the desktop app, run shieldbot model install, or keep it in Downloads on Android. See docs/install-apps.md." \
+            ShieldBot.exe ShieldBot-linux-x64 ShieldBot-Android.apk ShieldBot-Android-lite.apk ShieldBot-AI-Model.zip ShieldBot-browser-extension.zip

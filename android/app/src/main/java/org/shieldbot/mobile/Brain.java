@@ -5,9 +5,11 @@ import android.content.res.AssetFileDescriptor;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
@@ -26,7 +28,8 @@ final class Brain {
     private static Links links;
     private static Analyst analyst;
     private static JSONObject heads;
-    private static Boolean packaged;
+    private static volatile Boolean packaged;
+    private static volatile boolean failed;
 
     static final class Judgement {
         String kind;
@@ -53,7 +56,7 @@ final class Brain {
         return links;
     }
 
-    static synchronized boolean installed(Context context) {
+    static boolean bundled(Context context) {
         if (packaged == null) {
             try (InputStream ignored = context.getAssets().open(ROOT + "manifest.json")) {
                 packaged = true;
@@ -64,11 +67,28 @@ final class Brain {
         return packaged;
     }
 
+    static boolean installed(Context context) {
+        return !failed && (bundled(context) || ModelStore.present(context));
+    }
+
     static synchronized Analyst analyst(Context context) {
         if (analyst != null) return analyst;
-        if (!installed(context)) return null;
+        if (failed) return null;
         Context app = context.getApplicationContext();
-        Analyst.Source source = new Analyst.Source() {
+        Analyst.Source source = bundled(app) ? assets(app) : ModelStore.present(app) ? files(ModelStore.root(app)) : null;
+        if (source == null) return null;
+        try {
+            heads = new JSONObject(Definitions.asset(app, "analyst.json")).getJSONObject("heads");
+            analyst = new Analyst(source, heads, Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() - 1)));
+        } catch (Throwable error) {
+            analyst = null;
+            failed = true;
+        }
+        return analyst;
+    }
+
+    private static Analyst.Source assets(Context app) {
+        return new Analyst.Source() {
             @Override
             public ByteBuffer map(String name) throws IOException {
                 try (AssetFileDescriptor descriptor = app.getAssets().openFd(ROOT + name);
@@ -83,14 +103,29 @@ final class Brain {
                 return app.getAssets().open(ROOT + name);
             }
         };
-        try {
-            heads = new JSONObject(Definitions.asset(app, "analyst.json")).getJSONObject("heads");
-            analyst = new Analyst(source, heads, Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() - 1)));
-        } catch (Throwable error) {
-            analyst = null;
-            packaged = false;
-        }
-        return analyst;
+    }
+
+    private static Analyst.Source files(File root) {
+        return new Analyst.Source() {
+            @Override
+            public ByteBuffer map(String name) throws IOException {
+                try (RandomAccessFile file = new RandomAccessFile(new File(root, name), "r");
+                     FileChannel channel = file.getChannel()) {
+                    return channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size());
+                }
+            }
+
+            @Override
+            public InputStream open(String name) throws IOException {
+                return new FileInputStream(new File(root, name));
+            }
+        };
+    }
+
+    static synchronized void reset() {
+        if (analyst != null) analyst.close();
+        analyst = null;
+        failed = false;
     }
 
     static synchronized void release(long idleMillis) {

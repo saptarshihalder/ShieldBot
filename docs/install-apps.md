@@ -25,7 +25,9 @@ Install the AI model the same way as on Windows, or with `shieldbot model instal
 
 ## Android
 
-Android 8 or later can install `ShieldBot-Android.apk`. Open it on the phone and allow installs from the app that opened it if Android asks.
+Android 8 or later can install `ShieldBot-Android.apk`. Open it on the phone and allow installs from the app that opened it if Android asks. It includes the Qwen3.5-0.8B model and is about 670 MB.
+
+`ShieldBot-Android-lite.apk` is the same app without the model, at 47 MB. To add the model later, open **Ask**, choose **Download in browser** under **AI model**, then come back and choose **Install from Downloads**. **Choose model file** installs `ShieldBot-AI-Model.zip` from anywhere else. The pack is unpacked into the app's private storage, every file is checked against its SHA-256 manifest before it is used, and the zip in Downloads can be deleted afterwards. It needs about 700 MB of free space, and **Remove model** frees it again.
 
 On first launch ShieldBot turns on real-time protection and asks for three things:
 
@@ -37,7 +39,7 @@ Protection shows as a quiet status notification and restarts after a reboot. Con
 
 Every app you install or update is checked automatically, and **Apps** checks everything already installed. Flagged apps show why they were flagged and offer **Uninstall**.
 
-Share a link or a message from any app to ShieldBot, or paste it into **Ask**, to have it checked by the rules, the fast models and the bundled Qwen3.5-0.8B model. When something is flagged, ShieldBot says in one sentence what the scam is after and what to do. The app has no internet permission.
+Share a link or a message from any app to ShieldBot, or paste it into **Ask**, to have it checked by the rules, the fast models and the Qwen3.5-0.8B model. When something is flagged, ShieldBot says in one sentence what the scam is after and what to do. The app has no internet permission.
 
 **Turn on message shield** under **Ask** lets ShieldBot read message notifications. Every incoming SMS, WhatsApp, Telegram, Signal and email notification is checked on the phone. A likely scam raises an alert that explains it. Message text is never stored; the journal keeps only the app name and the verdict. The AI model loads only when a message needs a closer look and is unloaded again after two minutes.
 

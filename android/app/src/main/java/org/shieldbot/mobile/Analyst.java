@@ -270,7 +270,7 @@ final class Analyst implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         try {
             embed.close();
             session.close();

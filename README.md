@@ -37,7 +37,7 @@ At a 1% false-alarm budget the gain on messages is larger: 66.0% caught with the
 
 Each model is measured on data it never saw during training, at a fixed false-alarm budget. The current figures are stored in `shieldbot/data/cortex.json` and `shieldbot/data/analyst.json` and are shown by `shieldbot model status`. Training is reproducible with `python -m shieldbot.research.cortex_train` and `python -m shieldbot.research.analyst_train`. The data comes from the PhiUSIIL phishing URL dataset, the Tranco list, the Scam Shield message collection (IMC 2025 smishing reports, Mishra and Soni, NCSU, Nazario and Enron-Spam) and the NATICUSdroid Android permissions dataset.
 
-The Android APK bundles the model. On Windows and Linux, put `ShieldBot-AI-Model.zip` next to the app or in Downloads and it is installed on the next start, or run `shieldbot model install`. `shieldbot ask "message or link"` checks something from a terminal. The pack is built by `python -m shieldbot.research.model_pack --fetch` from a pinned commit of the published ONNX export, and every file is checked against a SHA-256 manifest before it is loaded.
+The full Android APK bundles the model and the lite APK adds it from Downloads. On Windows and Linux, put `ShieldBot-AI-Model.zip` next to the app or in Downloads and it is installed on the next start, or run `shieldbot model install`. `shieldbot ask "message or link"` checks something from a terminal. The pack is built by `python -m shieldbot.research.model_pack --fetch` from a pinned commit of the published ONNX export, and every file is checked against a SHA-256 manifest before it is loaded.
 
 Detection is layered: exact signatures from signed definition packs, file-format analysis of executables, scripts, Office documents, PDFs, shortcuts and archives, local file reputation and Authenticode trust, and behaviour. Quarantined files can be restored with one click, and every action is written to a signed, append-only journal. Definition updates are signed, arrive as small deltas and can be rolled back if a rule misbehaves.
 
@@ -47,7 +47,7 @@ Run `ShieldBot.exe` on Windows or `ShieldBot-linux-x64` on Ubuntu 24.04, or `shi
 
 Install `".[realtime]"` from the checkout for folder watching. `shieldbot guard --background` runs protection without opening the console, `shieldbot quarantine list` manages the vault from a terminal and `shieldbot link-check URL` checks a link.
 
-Download **ShieldBot.exe**, **ShieldBot-linux-x64**, **ShieldBot-Android.apk**, **ShieldBot-AI-Model.zip** and **ShieldBot-browser-extension.zip** from the releases page. [Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Installation and coverage](docs/install-apps.md)
+Download **ShieldBot.exe**, **ShieldBot-linux-x64**, **ShieldBot-Android.apk** (or the 47 MB **ShieldBot-Android-lite.apk**), **ShieldBot-AI-Model.zip** and **ShieldBot-browser-extension.zip** from the releases page. [Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Installation and coverage](docs/install-apps.md)
 
 ## Real-time detection demo
 

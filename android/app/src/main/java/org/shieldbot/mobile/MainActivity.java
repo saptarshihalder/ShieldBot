@@ -62,6 +62,7 @@ public final class MainActivity extends Activity {
     private static final int ALL_FILES = 11;
     private static final int LEGACY = 12;
     private static final int NOTIFY = 13;
+    private static final int MODEL = 14;
     private static final int RED = 0xFFFF2D2D;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int MUTED = 0xFF9A9A9A;
@@ -84,6 +85,8 @@ public final class MainActivity extends Activity {
     private String tab = "shield";
     private String subject;
     private String pendingLink;
+    private TextView modelStatus;
+    private String modelProgress;
     private boolean busy;
     private boolean showGaps;
     private Scanner active;
@@ -963,10 +966,104 @@ public final class MainActivity extends Activity {
         }
         LinearLayout model = panel(false);
         LinearLayout modelHead = sectionHead(model, "AI MODEL");
-        modelHead.addView(pill(Brain.installed(this) ? "QWEN3.5-0.8B" : "NOT IN THIS BUILD", !Brain.installed(this)));
-        model.addView(sans(Brain.installed(this)
+        boolean ready = Brain.installed(this);
+        modelHead.addView(pill(ready ? "QWEN3.5-0.8B" : "NOT INSTALLED", !ready));
+        model.addView(sans(ready
             ? "An 873-million-parameter language model runs on this phone with security heads trained on real scam texts, phishing sites and Android malware. It loads only when a message or link needs a closer look, and explains its verdict in plain words."
-            : "This build has the fast on-device models only. The full ShieldBot APK also bundles the 873-million-parameter Qwen3.5-0.8B model for deeper checks and plain-language explanations.", 13, MUTED));
+            : "Add the 873-million-parameter Qwen3.5-0.8B model for deeper checks and plain-language explanations. Download " + ModelStore.FILE + " (574 MB) in your browser and ShieldBot installs it from your Downloads folder. ShieldBot itself never connects to the internet.", 13, MUTED));
+        modelStatus = mono(modelProgress == null ? "" : modelProgress, 12, WHITE, true);
+        modelStatus.setPadding(0, dp(10), 0, 0);
+        modelStatus.setVisibility(modelProgress == null ? View.GONE : View.VISIBLE);
+        model.addView(modelStatus);
+        if (modelProgress != null) {
+            return;
+        }
+        if (!ready) {
+            File found = ModelStore.downloaded();
+            if (found != null) {
+                model.addView(button("INSTALL FROM DOWNLOADS", "red", view -> installModel(() -> new java.io.FileInputStream(found), found.length(), found)), buttonParams());
+            }
+            model.addView(button("DOWNLOAD IN BROWSER ↗", found == null ? "white" : "ghost", view -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ModelStore.DOWNLOAD)));
+                } catch (android.content.ActivityNotFoundException error) {
+                    toast("No browser is available to download the model");
+                }
+            }), buttonParams());
+            model.addView(button("CHOOSE MODEL FILE", "ghost", view -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*");
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                startActivityForResult(intent, MODEL);
+            }), buttonParams());
+        } else if (!Brain.bundled(this)) {
+            model.addView(button("REMOVE MODEL", "ghost", view -> new AlertDialog.Builder(this)
+                .setTitle("Remove AI model")
+                .setMessage("Free about 650 MB. The fast on-device models keep working, and you can add the AI model again later.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, choice) -> {
+                    Brain.reset();
+                    ModelStore.remove(this);
+                    show("links");
+                })
+                .show()), buttonParams());
+        }
+    }
+
+    private interface Opener {
+        InputStream open() throws IOException;
+    }
+
+    private void installModel(Opener opener, long total, File origin) {
+        if (modelProgress != null) return;
+        setModelProgress("CHECKING THE MODEL PACK…");
+        new Thread(() -> {
+            String failure = null;
+            try (InputStream stream = opener.open()) {
+                if (stream == null) throw new IOException("The file is unavailable");
+                Brain.reset();
+                ModelStore.install(this, stream, total, (done, all) -> ui.post(() -> setModelProgress(all > 0
+                    ? "INSTALLING · " + Math.min(99, done * 100 / all) + "%"
+                    : "INSTALLING · " + (done >> 20) + " MB")));
+            } catch (IOException | SecurityException error) {
+                failure = error.getMessage() == null ? "The model could not be installed" : error.getMessage();
+            }
+            String problem = failure;
+            ui.post(() -> {
+                modelProgress = null;
+                if (tab.equals("links")) show("links");
+                if (problem != null) {
+                    new AlertDialog.Builder(this).setTitle("AI model not installed").setMessage(problem).setPositiveButton("OK", null).show();
+                } else if (origin != null) {
+                    new AlertDialog.Builder(this)
+                        .setTitle("AI model installed")
+                        .setMessage("Delete " + origin.getName() + " from Downloads to free 574 MB?")
+                        .setNegativeButton("Keep", null)
+                        .setPositiveButton("Delete", (dialog, choice) -> {
+                            if (!origin.delete()) toast("Could not delete " + origin.getName());
+                        })
+                        .show();
+                } else {
+                    toast("AI model installed");
+                }
+            });
+        }, "model-install").start();
+    }
+
+    private void setModelProgress(String value) {
+        if (modelProgress == null && value == null) return;
+        modelProgress = value;
+        if (modelStatus != null) {
+            modelStatus.setText(value);
+            modelStatus.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private long sizeOf(Uri uri) {
+        try (android.database.Cursor cursor = getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getLong(0);
+        } catch (RuntimeException ignored) {
+        }
+        return -1;
     }
 
     private void judge(LinearLayout box, TextView button, String text) {
@@ -1080,6 +1177,10 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == ALL_FILES && GuardService.hasFileAccess() && GuardService.isRunning()) GuardService.start(this);
+        if (code == MODEL && result == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            installModel(() -> getContentResolver().openInputStream(uri), sizeOf(uri), null);
+        }
         if (code == PICK && result == RESULT_OK && data != null && data.getData() != null) {
             Uri uri = data.getData();
             String name = displayName(uri);
