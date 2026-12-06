@@ -44,6 +44,7 @@ jobs:
           name: ${{ matrix.file }}
           path: dist/${{ matrix.file }}
           if-no-files-found: error
+          retention-days: 14
 
   model:
     runs-on: ubuntu-24.04
@@ -66,6 +67,7 @@ jobs:
           name: ShieldBot-AI-Model.zip
           path: ShieldBot-AI-Model.zip
           if-no-files-found: error
+          retention-days: 3
 
   android:
     needs: model
@@ -127,11 +129,13 @@ jobs:
           name: ShieldBot-Android.apk
           path: ShieldBot-Android.apk
           if-no-files-found: error
+          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ShieldBot-Android-lite.apk
           path: ShieldBot-Android-lite.apk
           if-no-files-found: error
+          retention-days: 14
 
   extension:
     runs-on: ubuntu-24.04
@@ -148,6 +152,7 @@ jobs:
           name: ShieldBot-browser-extension.zip
           path: ShieldBot-browser-extension.zip
           if-no-files-found: error
+          retention-days: 14
 
   publish:
     if: startsWith(github.ref, 'refs/tags/portable-v')
