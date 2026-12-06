@@ -209,6 +209,12 @@ class RansomwareTests(Folder):
 
 @unittest.skipUnless(sys.platform == "linux", "uses Linux process inspection")
 class ProcessGateTests(unittest.TestCase):
+    def test_own_ancestors_are_never_stopped(self):
+        lineage = procutil.ancestors(os.getpid())
+        self.assertIn(os.getppid(), lineage)
+        for pid in lineage:
+            self.assertTrue(procutil.protected(pid), pid)
+
     def test_shell_children_are_not_paused(self):
         shell = subprocess.Popen(["sh", "-c", "sleep 30; true"])
         self.addCleanup(shell.kill)

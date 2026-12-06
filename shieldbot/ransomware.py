@@ -278,7 +278,7 @@ class RansomwareShield:
         before = self.counters
         after = procutil.write_counters()
         deltas = sorted(((after[p] - before.get(p, 0), p) for p in after), reverse=True)
-        floor = sum(os.path.getsize(p) for p in wanted if os.path.exists(p)) // 2
+        floor = sum(os.path.getsize(p) for p in wanted if os.path.exists(p))
         for rank, (delta, pid) in enumerate(deltas[:3]):
             if delta > max(floor, 256 * 1024):
                 scores[pid] = scores.get(pid, 0) + (3 if rank == 0 else 1)

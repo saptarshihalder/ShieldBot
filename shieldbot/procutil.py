@@ -162,8 +162,17 @@ def pausable(pid):
     return owner is None or name(owner) not in _SHELLS
 
 
+def ancestors(pid):
+    found = []
+    current = parent(pid)
+    while current and current not in found and len(found) < 64:
+        found.append(current)
+        current = parent(current)
+    return found
+
+
 def protected(pid):
-    if pid in (0, 1, 4, os.getpid(), os.getppid()):
+    if pid in (0, 1, 4, os.getpid(), os.getppid()) or pid in ancestors(os.getpid()):
         return True
     label = name(pid)
     if os.name == "nt":
