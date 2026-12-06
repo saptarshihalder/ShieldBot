@@ -10,19 +10,48 @@ android {
         applicationId 'org.shieldbot.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 700
-        versionName '0.7.0'
+        versionCode 800
+        versionName '0.8.0'
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+        }
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+        }
     }
 
-    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir("generated/definitions")]
+    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir("generated/definitions"), layout.buildDirectory.dir("generated/model")]
+    androidResources {
+        noCompress += ['onnx', 'bin']
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
 
+dependencies {
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+}
+
+def modelPack = providers.gradleProperty('shieldbotModel').orElse(providers.environmentVariable('SHIELDBOT_MODEL_PACK'))
+
 tasks.register('copyDefinitions', Copy) {
-    from '../../shieldbot/data/baseline.json', '../../shieldbot/data/brands.json'
+    from '../../shieldbot/data/baseline.json', '../../shieldbot/data/brands.json', '../../shieldbot/data/cortex.json', '../../shieldbot/data/analyst.json'
     into layout.buildDirectory.dir('generated/definitions')
 }
-tasks.named('preBuild').configure { dependsOn 'copyDefinitions' }
+if (modelPack.isPresent()) {
+    tasks.register('copyModel', Sync) {
+        from(modelPack.get()) {
+            include 'manifest.json', 'tokenizer.bin', 'LICENSE', 'onnx/embed_tokens_q4.onnx', 'onnx/analyst_q4.onnx'
+        }
+        into layout.buildDirectory.dir('generated/model/models/qwen3.5-0.8b')
+    }
+} else {
+    tasks.register('copyModel', Delete) {
+        delete layout.buildDirectory.dir('generated/model')
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'copyDefinitions', 'copyModel' }

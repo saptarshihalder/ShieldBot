@@ -221,6 +221,12 @@ h2.dot-font.small { font-size: clamp(22px, 2.6vw, 30px); }
 .facts dt { color: var(--muted); letter-spacing: .14em; }
 .facts dd { margin: 0; text-align: right; word-break: break-all; }
 
+#link-form textarea { width: 100%; min-height: 120px; padding: 16px 20px; border-radius: 20px; border: 1px solid var(--line-2);
+  background: #050505; color: #fff; font: inherit; resize: vertical; margin-bottom: 10px; }
+#link-form textarea:focus { border-color: #fff; outline: none; }
+.ai-line { color: var(--muted, #8a8a8a); margin: 4px 0 0; }
+.explanation { font-size: 18px; line-height: 1.45; margin: 16px 0 6px; }
+.advice { margin: 0 0 12px; padding: 12px 16px; border-left: 3px solid var(--red); background: #0d0d0d; }
 .link-result { margin-top: 10px; padding: 22px; border-radius: 20px; border: 1px solid var(--line-2); background: #050505; }
 .link-result h3 { margin: 0 0 6px; font-size: clamp(36px, 6vw, 64px); line-height: 1; }
 .link-result.dangerous { border-color: #5b1e1e; } .link-result.dangerous h3 { color: var(--red); }

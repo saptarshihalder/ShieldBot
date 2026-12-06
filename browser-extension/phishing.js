@@ -11,6 +11,75 @@ const CONFUSABLES = {
 };
 
 let catalog;
+let model;
+const READABLE = new Set(["w", "sub", "parent", "tld", "b", "p", "pp", "has"]);
+
+function fnv(text) {
+  let value = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(text)) value = Math.imul(value ^ byte, 0x01000193) >>> 0;
+  return value >>> 0;
+}
+
+function hostTokens(input) {
+  let host = input.toLowerCase().replace(/^\.+|\.+$/g, "");
+  if (host.startsWith("www.")) host = host.slice(4);
+  const labels = host.split(".");
+  const bucket = (value, step, cap) => String(Math.min(Math.floor(value / step), cap));
+  const tokens = new Set([
+    "len:" + bucket([...host].length, 6, 12), "labels:" + Math.min(labels.length, 7),
+    "digits:" + bucket((host.match(/[0-9]/g) || []).length, 2, 6), "hyphens:" + Math.min((host.match(/-/g) || []).length, 5),
+    "tld:" + labels[labels.length - 1],
+  ]);
+  const framed = "^" + host + "$";
+  for (const size of [3, 4, 5]) {
+    for (let start = 0; start + size <= framed.length; start++) tokens.add("c:" + framed.slice(start, start + size));
+  }
+  for (const piece of host.split(/[.\-_]/)) if (piece) tokens.add("w:" + piece);
+  if (labels.length > 2) {
+    tokens.add("sub:" + labels[0]);
+    tokens.add("parent:" + labels.slice(-2).join("."));
+  }
+  return tokens;
+}
+
+async function loadModel() {
+  if (model !== undefined) return model;
+  try {
+    const response = await fetch(chrome.runtime.getURL("cortex.json"));
+    const spec = (await response.json()).heads.find((head) => head.name === "host");
+    const raw = atob(spec.weights);
+    const weights = new Int8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) weights[i] = raw.charCodeAt(i) << 24 >> 24;
+    model = { ...spec, weights };
+  } catch (error) {
+    model = null;
+  }
+  return model;
+}
+
+function judgeHost(head, host) {
+  const seen = new Map();
+  for (const token of hostTokens(host)) {
+    const index = fnv(token) % head.dim;
+    if (!seen.has(index) || token < seen.get(index)) seen.set(index, token);
+  }
+  let raw = head.bias;
+  const parts = [];
+  for (const [index, token] of seen) {
+    raw += head.weights[index];
+    if (head.weights[index] > 0) parts.push([head.weights[index], token]);
+  }
+  parts.sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  const evidence = parts.map((part) => part[1]).filter((token) => READABLE.has(token.split(":")[0])).slice(0, 6);
+  const shown = [];
+  for (const token of evidence) {
+    const [kind, ...rest] = token.split(":");
+    let value = rest.join(":");
+    if (kind === "tld") value = "." + value;
+    if (!shown.includes(value)) shown.push(value);
+  }
+  return { raw, level: raw >= head.block ? 2 : raw >= head.warn ? 1 : 0, evidence: shown.slice(0, 4) };
+}
 
 async function loadCatalog() {
   if (catalog) return catalog;
@@ -241,6 +310,14 @@ async function checkUrl(input) {
   if ((unicodeHost.match(/-/g) || []).length >= 3) add("many_hyphens", 10);
   if (host.length > 60) add("long_hostname", 10);
   if (/(^|\.)[a-z0-9]{25,}\./.test(host)) add("random_looking_label", 10);
+  const head = await loadModel();
+  if (head) {
+    const judged = judgeHost(head, host);
+    if (judged.level) {
+      add(judged.level === 2 ? "model_phishing_host" : "model_unusual_host", judged.level === 2 ? 30 : 10,
+        judged.evidence.join(", ") || undefined);
+    }
+  }
   const download = path.split("?")[0];
   if (data.dangerous_downloads.some((ext) => download.endsWith(ext))) add("executable_download", score ? 20 : 5);
   return verdict(raw, host, score, indicators, seenBrand);
@@ -261,5 +338,5 @@ function dangerousFilename(name) {
 }
 
 if (typeof globalThis !== "undefined") {
-  globalThis.ShieldBotLinks = { checkUrl, dangerousFilename, loadCatalog };
+  globalThis.ShieldBotLinks = { checkUrl, dangerousFilename, loadCatalog, loadModel, judgeHost };
 }

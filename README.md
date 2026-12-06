@@ -1,4 +1,4 @@
-# ShieldBot 0.7.0
+# ShieldBot 0.8.0
 
 [![CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml/badge.svg)](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
 
@@ -11,6 +11,33 @@ ShieldBot is an offline antivirus for Windows, Linux and Android. It checks file
 - **Ransomware.** Personal files are versioned in a local backup store. A process that starts rewriting them with encrypted data, or touches a hidden canary document, is suspended and killed, and the damaged files are rolled back. Photo imports and other bulk copies do not trigger it.
 - **Phishing.** The browser extension for Chrome, Edge, Brave and Firefox replaces impersonation pages with a warning, covers password fields on suspicious sites and cancels dangerous downloads. The same checks run in the desktop console and in the Android app.
 - **Risky Android apps.** Every app you install or update is checked for known hashes and for the permission combinations used by banking trojans, SMS stealers and spyware.
+- **Scam messages.** On Android, incoming SMS, WhatsApp, Telegram and email notifications are checked as they arrive for fake delivery fees, KYC and OTP fraud, and bank impersonation. On the desktop, paste any message into the console.
+
+## On-device AI
+
+ShieldBot runs its AI on the device. Nothing is sent to a server.
+
+| Layer | What it is | Where it runs | Speed |
+|---|---|---|---|
+| Rules | Signatures, file-format checks, brand and lookalike-domain checks | Everywhere | Microseconds |
+| Reflex models | Integer linear models for links, messages and Android permissions, trained on public security datasets | Desktop, Android and the browser extension, with identical results | Under a millisecond |
+| Analyst | Qwen3.5-0.8B (873 million parameters, Apache-2.0), 4-bit ONNX, with security heads trained on its hidden states | Desktop and Android | About half a second per check, a few seconds for an explanation |
+
+Every message and link goes through the rules and the reflex models. Anything that looks unusual is passed to the analyst. The analyst reads the content in context, in any language it knows, and its score is fused with the reflex score using weights fitted on held-out data. When something is flagged, the analyst writes one sentence on what the scam is trying to make you do. The advice shown next to it is fixed wording, so a small model can never tell anyone to click a link.
+
+Measured on held-out data, with the warning threshold set on a separate calibration split:
+
+| Check | Fast models alone | Fast models with Qwen3.5-0.8B | Strict level with Qwen3.5-0.8B |
+|---|---|---|---|
+| Scam messages (real smishing reports) | 74.3% caught at 1.6% | 76.4% caught at 1.9% | 46.7% caught at 0.17% |
+| Phishing hosts (before the rule checks) | 61.7% caught at 0.6% | 65.4% caught at 0.8% | 52.7% caught with no false alarms in the sample |
+| Android malware by permissions | 76.3% caught at 0.7% | 77.0% caught at 0.7% | 75.6% caught at 0.37% |
+
+At a 1% false-alarm budget the gain on messages is larger: 66.0% caught with the analyst against 54.8% without it. Pasted messages warn at the 2% budget. The message shield on Android only raises an alert at the strict level. The rules add brand, lookalike and link checks on top of these figures.
+
+Each model is measured on data it never saw during training, at a fixed false-alarm budget. The current figures are stored in `shieldbot/data/cortex.json` and `shieldbot/data/analyst.json` and are shown by `shieldbot model status`. Training is reproducible with `python -m shieldbot.research.cortex_train` and `python -m shieldbot.research.analyst_train`. The data comes from the PhiUSIIL phishing URL dataset, the Tranco list, the Scam Shield message collection (IMC 2025 smishing reports, Mishra and Soni, NCSU, Nazario and Enron-Spam) and the NATICUSdroid Android permissions dataset.
+
+The full Android APK bundles the model and the lite APK adds it from Downloads. On Windows and Linux, put `ShieldBot-AI-Model.zip` next to the app or in Downloads and it is installed on the next start, or run `shieldbot model install`. `shieldbot ask "message or link"` checks something from a terminal. The pack is built by `python -m shieldbot.research.model_pack --fetch` from a pinned commit of the published ONNX export, and every file is checked against a SHA-256 manifest before it is loaded.
 
 Detection is layered: exact signatures from signed definition packs, file-format analysis of executables, scripts, Office documents, PDFs, shortcuts and archives, local file reputation and Authenticode trust, and behaviour. Quarantined files can be restored with one click, and every action is written to a signed, append-only journal. Definition updates are signed, arrive as small deltas and can be rolled back if a rule misbehaves.
 
@@ -20,7 +47,7 @@ Run `ShieldBot.exe` on Windows or `ShieldBot-linux-x64` on Ubuntu 24.04, or `shi
 
 Install `".[realtime]"` from the checkout for folder watching. `shieldbot guard --background` runs protection without opening the console, `shieldbot quarantine list` manages the vault from a terminal and `shieldbot link-check URL` checks a link.
 
-Download **ShieldBot.exe**, **ShieldBot-linux-x64**, **ShieldBot-Android.apk** and **ShieldBot-browser-extension.zip** from the releases page. [Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Installation and coverage](docs/install-apps.md)
+Download **ShieldBot.exe**, **ShieldBot-linux-x64**, **ShieldBot-Android.apk** (or the 47 MB **ShieldBot-Android-lite.apk**), **ShieldBot-AI-Model.zip** and **ShieldBot-browser-extension.zip** from the releases page. [Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Installation and coverage](docs/install-apps.md)
 
 ## Real-time detection demo
 
@@ -43,7 +70,7 @@ shieldbot witness-demo --divergent
 
 User-space code is Apache-2.0. The eBPF and kernel code is GPL-2.0-only. [User-space license](LICENSE) · [Kernel license](ebpf/COPYING)
 
-To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.7.0_all.deb` and install with `sudo apt install ./shieldbot_0.7.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
+To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.8.0_all.deb` and install with `sudo apt install ./shieldbot_0.8.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](docs/linux-deployment.md) and [release completion checks](docs/milestones.md).
 
 ## Run locally
 
@@ -80,7 +107,7 @@ Install the updates extra with `python -m pip install ".[updates]"` to use `shie
 
 ## Which models run locally?
 
-Magika identifies file types in watched folders. A renamed executable can trigger a review. Optional trained ONNX classifiers score PE and ELF snapshots. The offline kit includes Qwen2.5-0.5B-Instruct for explaining a saved receipt with `shieldbot explain receipt.json --bundle .`. The explanation runs after the verdict. No hosted language model participates in file scanning. [Offline installation and model licenses](docs/offline-install.md)
+The reflex models and Qwen3.5-0.8B are described under [On-device AI](#on-device-ai). Magika identifies file types in watched folders. A renamed executable can trigger a review. Optional trained ONNX classifiers score PE and ELF snapshots. The offline kit includes Qwen2.5-0.5B-Instruct for explaining a saved receipt with `shieldbot explain receipt.json --bundle .`. No hosted language model participates in scanning. [Offline installation and model licenses](docs/offline-install.md)
 
 The scanner reads stable regular-file snapshots, including files without an executable bit. It inspects stored and deflated ZIP members in memory, including one ZIP inside another. A match identifies the outer file, the chain of member names, the matched content's SHA-256 and the engine. Source files stay in place. Symlinks, special files and other filesystems are counted as exclusions. Select another mounted filesystem directly to scan it.
 
@@ -172,7 +199,7 @@ Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_
 
 `python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. The `watch` command also uses AMSI for live folder inspections. System-wide Windows execution interception and rollback remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
 
-`packaging/deb/build.sh shieldbot_0.7.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
+`packaging/deb/build.sh shieldbot_0.8.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
 
 ## Benchmark provenance
 

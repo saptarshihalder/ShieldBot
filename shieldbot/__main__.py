@@ -11,7 +11,7 @@ _COMMANDS = {
     "service": "service", "trust-distro": "distro_trust", "static-model": "research.static_model", "recovery-drill": "research.recovery_drill", "restore": "vault", "benchmark": "benchmark", "relay": "relay",
     "export-onnx": "quantized", "updates": "updates", "windows-scan": "windows",
     "guard": "guard", "sentinel": "guard", "autostart": "autostart", "link-check": "phishing",
-    "quarantine": "quarantine_cli",
+    "quarantine": "quarantine_cli", "ask": "ensemble", "model": "model_store",
 }
 _ENTRY = {"sentinel": "sentinel_main"}
 

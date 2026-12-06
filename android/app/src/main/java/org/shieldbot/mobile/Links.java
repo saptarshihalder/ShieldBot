@@ -74,6 +74,12 @@ final class Links {
     private final List<String> shorteners;
     private final List<String> blocked;
     private final List<String> downloads;
+    private Cortex cortex;
+
+    Links withModel(Cortex model) {
+        cortex = model;
+        return this;
+    }
 
     Links(JSONObject data) throws Exception {
         JSONObject map = data.getJSONObject("brands");
@@ -178,7 +184,15 @@ final class Links {
         result.indicators.add(new Indicator(name, weight, detail));
     }
 
+    boolean isOfficial(String host) {
+        return official.contains(registrable(host));
+    }
+
     Result check(String input) {
+        return check(input, -1);
+    }
+
+    Result check(String input, int modelLevel) {
         Result result = new Result();
         String raw = input == null ? "" : input.trim();
         result.url = raw;
@@ -347,6 +361,12 @@ final class Links {
         if (unicodeHost.length() - unicodeHost.replace("-", "").length() >= 3) add(result, "many_hyphens", 10, null);
         if (host.length() > 60) add(result, "long_hostname", 10, null);
         if (RANDOM.matcher(host).find()) add(result, "random_looking_label", 10, null);
+        Cortex.Verdict judged = cortex == null ? null : cortex.host(host);
+        int level = modelLevel >= 0 ? modelLevel : judged == null ? 0 : judged.level;
+        if (level > 0) {
+            String evidence = judged == null ? "" : String.join(", ", Cortex.readable(judged.evidence));
+            add(result, level == 2 ? "model_phishing_host" : "model_unusual_host", level == 2 ? 30 : 10, evidence.isEmpty() ? null : evidence);
+        }
         String download = path.split("\\?", -1)[0];
         for (String ext : downloads) {
             if (download.endsWith(ext)) {

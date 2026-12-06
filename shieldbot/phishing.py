@@ -8,6 +8,7 @@ import unicodedata
 from functools import lru_cache
 from urllib.parse import unquote, urlsplit
 
+from . import cortex
 from .definitions import DATA
 
 DANGEROUS = 70
@@ -193,6 +194,12 @@ def check(url):
         add("long_hostname", 10)
     if re.search(r"(?:^|\.)[a-z0-9]{25,}\.", ascii_host):
         add("random_looking_label", 10)
+    model = cortex.head("host")
+    if model is not None:
+        judged = model.evaluate(ascii_host.lower())
+        if judged["level"]:
+            add("model_phishing_host" if judged["level"] == 2 else "model_unusual_host", 30 if judged["level"] == 2 else 10,
+                ", ".join(cortex.readable(judged["evidence"])) or None)
     download = path.split("?")[0]
     if any(download.endswith(ext) for ext in data["dangerous_downloads"]):
         add("executable_download", 20 if score else 5)

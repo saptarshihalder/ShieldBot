@@ -149,6 +149,10 @@ public final class GuardService extends Service {
         journal.record("protection_started", "file_access", hasFileAccess());
         watch();
         catchUp();
+        if (prefs.getInt("rules", 0) < 2) {
+            getSharedPreferences("apps", MODE_PRIVATE).edit().clear().apply();
+            prefs.edit().putInt("rules", 2).remove("full_audit").apply();
+        }
         if (System.currentTimeMillis() - prefs.getLong("full_audit", 0) > 24L * 3600 * 1000) auditAll();
         handler.postDelayed(this::periodic, 6L * 3600 * 1000);
     }
@@ -280,9 +284,13 @@ public final class GuardService extends Service {
         PackageManager manager = getPackageManager();
         int boot = Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT, 0);
         int sequence = prefs.getInt("boot", -1) == boot ? prefs.getInt("sequence", 0) : 0;
+        boolean first = !prefs.contains("sequence");
         ChangedPackages changed = manager.getChangedPackages(sequence);
         if (changed == null) return;
-        for (String name : changed.getPackageNames()) checkApp(name, true);
+        for (String name : changed.getPackageNames()) {
+            if (first) report(name);
+            else checkApp(name, true);
+        }
         prefs.edit().putInt("boot", boot).putInt("sequence", changed.getSequenceNumber()).apply();
     }
 
@@ -316,7 +324,12 @@ public final class GuardService extends Service {
         bump("apps");
         journal.record(update ? "app_updated" : "app_installed", "package", name, "label", report.label, "score", report.score);
         if (report.level() == 0) return;
-        String title = report.level() == 2 ? "Dangerous app: " + report.label : "Review new app: " + report.label;
+        SharedPreferences alerted = getSharedPreferences("alerted", MODE_PRIVATE);
+        String key = report.version + ":" + report.level() + ":" + report.signature;
+        if (key.equals(alerted.getString(name, null))) return;
+        alerted.edit().putString(name, key).apply();
+        String title = report.level() == 2 ? "Dangerous app: " + report.label
+            : (update ? "Review updated app: " : "Review new app: ") + report.label;
         String body = report.signature != null ? "Matches " + report.signature + " in ShieldBot's definitions" : String.join(" · ", report.reasons);
         journal.record("app_flagged", "package", name, "label", report.label, "score", report.score, "reason", body);
         alert(title, body, "apps", name);
