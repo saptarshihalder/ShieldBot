@@ -1,6 +1,7 @@
 """Evaluate released security heads on pinned, labeled text and permission data."""
 import argparse
 import json
+from importlib.metadata import version
 import platform
 import resource
 import time
@@ -95,13 +96,14 @@ def main():
     parser.add_argument("--data", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--per-class", default=100, type=int)
+    parser.add_argument("--task", choices=("message", "link", "app"))
     parser.add_argument("--threads", default=2, type=int)
     parser.add_argument("--bootstrap", default=500, type=int)
     args = parser.parse_args()
     if min(args.per_class, args.threads, args.bootstrap) < 1:
         parser.error("sample, thread and bootstrap counts must be positive")
     args.output.mkdir(parents=True, exist_ok=True)
-    samples = list(sample(args.data, args.per_class))
+    samples = [row for row in sample(args.data, args.per_class) if args.task in (None, row[0])]
     model = analyst.Analyst(args.model, threads=args.threads)
     rows = []
     for index, (task, source, split, label, identity, item) in enumerate(samples):
@@ -113,7 +115,10 @@ def main():
             print(f"{index+1}/{len(samples)}", flush=True)
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     (args.output / "scores.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    result = dict(platform=platform.platform(), machine=platform.machine(), threads=args.threads,
+    cpu_model = next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+                      if line.startswith("model name")), platform.machine())
+    result = dict(platform=platform.platform(), machine=platform.machine(), cpu=cpu_model, threads=args.threads,
+                  versions={name: version(name) for name in ("numpy", "scikit-learn", "onnxruntime", "tokenizers")},
                   peak_rss_kib_linux=rss, bootstrap_replicates=args.bootstrap, per_class=args.per_class,
                   cohorts=summarize(rows, args.output, args.bootstrap))
     (args.output / "metrics.json").write_text(json.dumps(result, indent=2) + "\n")
