@@ -33,11 +33,11 @@ On first launch ShieldBot turns on real-time protection and asks for three thing
 
 - **All-files access**, so it can check new files in Downloads, Documents, Bluetooth and the WhatsApp, Telegram, Discord and Slack media folders as they arrive.
 - **Notifications**, so it can warn you about a threat or a risky app.
-- **Run unrestricted**, so Android does not pause protection to save battery. It uses no power while nothing is happening.
+- **Run unrestricted**, so Android does not pause protection to save battery. Idle monitoring and scan activity have different battery costs.
 
-Protection shows as a quiet status notification and restarts after a reboot. Confirmed threats are moved into a vault encrypted with a key held in the phone's secure hardware, and suspicious files raise an alert so you can quarantine or allow them. Files of any size are hashed in full, and app packages and archives are opened and checked inside.
+Protection shows as a quiet status notification and restarts after a reboot. Confirmed threats are moved into a vault encrypted with an Android Keystore key, and suspicious files raise an alert so you can quarantine or allow them. Files of any size are hashed in full, and app packages and archives are opened and checked inside.
 
-Every app you install or update is checked automatically, and **Apps** checks everything already installed. Flagged apps show why they were flagged and offer **Uninstall**.
+ShieldBot monitors visible package installation and update events, and **Apps** checks everything already installed. Flagged apps show why they were flagged and offer **Uninstall**.
 
 Share a link or a message from any app to ShieldBot, or paste it into **Ask**, to have it checked by the rules, the fast models and the Qwen3.5-0.8B model. When something is flagged, ShieldBot says in one sentence what the scam is after and what to do. The app has no internet permission.
 

@@ -82,7 +82,7 @@ def official_for(domain):
     return None
 
 
-def check(url):
+def check(url, *, use_model=True):
     data, official = catalog()
     raw = url.strip()
     findings = []
@@ -194,7 +194,7 @@ def check(url):
         add("long_hostname", 10)
     if re.search(r"(?:^|\.)[a-z0-9]{25,}\.", ascii_host):
         add("random_looking_label", 10)
-    model = cortex.head("host")
+    model = cortex.head("host") if use_model else None
     if model is not None:
         judged = model.evaluate(ascii_host.lower())
         if judged["level"]:
