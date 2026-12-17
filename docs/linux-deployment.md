@@ -5,8 +5,8 @@
 Use Ubuntu 24.04 or another systemd-based distribution with Linux fanotify execution permission support. Start in a disposable VM when validating the package.
 
 ```bash
-packaging/deb/build.sh shieldbot_0.8.0_all.deb
-sudo apt install ./shieldbot_0.8.0_all.deb
+packaging/deb/build.sh shieldbot.deb
+sudo apt install ./shieldbot.deb
 sudo systemctl status shieldbot
 sudo journalctl -u shieldbot -b
 ```
@@ -21,19 +21,19 @@ The optional vault CLI accepts `SHIELDBOT_VAULT_KEY` or an operator-owned privat
 
 ## Ubuntu VM smoke test
 
-On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot_0.8.0_all.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, checks for a signature-block receipt and an enrolled-decoy alert, then switches the disposable VM into shadow mode to check the allow and would-block paths. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
+On a disposable Ubuntu VM, run `tests/check_ubuntu_service.sh shieldbot.deb`. The script installs the package, requires the non-malicious EICAR test file's execution attempt to return `EPERM`, checks for a signature-block receipt and an enrolled-decoy alert, then switches the disposable VM into shadow mode to check the allow and would-block paths. EICAR is a scanner test, and the smoke test makes no claim about unknown malware. [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/)
 
 ## Measurement and operations
 
 Set `SHIELDBOT_MODE=shadow` in `/etc/default/shieldbot` and restart the service before a consented pilot. Shadow mode records would-block events without enforcing them. Export the allowlisted local fields with `journalctl -u shieldbot.service --output=cat | shieldbot alerts` and open the JSON in the receipt viewer. Add `--counts` to export aggregate counts. A false-positive estimate needs a denominator and independent benign labels. The current export reports events and counts. It does not compute a fleet false-positive rate.
 
-`shieldbot recovery-drill` uses a temporary workspace, terminates the fixture worker, and verifies recovery of 500 synthetic files by hash. Live ransomware detection, eBPF event correlation, and a journal for an arbitrary running process each require additional implementation.
+`shieldbot recovery-drill` uses a temporary workspace, terminates the fixture worker, and verifies recovery of 500 synthetic files by hash. The drill does not validate the desktop monitor’s behavior detection, live recovery, or eBPF event correlation.
 
 The offline static model CLI consumes separately labeled EMBER PE features or locally extracted ELF features. Each JSONL record contains `split`, `group`, `sha256`, `features`, and binary `label`, with optional Boolean `packed_clean`. Keep all builds and packed variants of a package in the same group and split. The `pack-clean-fixture` command checks the original against a separately supplied SHA-256 digest and requires locally installed UPX. The trainer calibrates to at most 0.1% observed false positives on held-out clean calibration data and reports the separately observed test rate, test detection rate, and packed-clean results. It requires `requirements-training.txt` and independently labeled data. [EMBER dataset](https://github.com/elastic/ember)
 
 The nightly metadata workflow requires an abuse.ch Auth-Key and a clean hash manifest. It builds unsigned exact-hash candidates and rejects clean-corpus collisions. Provide a separate trusted TUF publishing service before promotion into production. ShieldBot's TUF client can fetch verified targets for review. [MalwareBazaar API](https://bazaar.abuse.ch/api/) · [TUF repository specification](https://theupdateframework.github.io/specification/latest/)
 
-For Windows, the current path is the on-demand AMSI command. Driver implementation, driver certification and signing, third-party benchmark submissions, and any deployment to other people's computers are independent milestones.
+Windows supports [desktop monitoring](install-apps.md#windows-and-linux), [folder checks](realtime.md) and the on-demand AMSI command. Driver implementation, driver certification and signing, third-party benchmark submissions, and any deployment to other people's computers are independent milestones.
 
 ## Optional prevalence collection
 

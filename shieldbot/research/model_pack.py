@@ -116,16 +116,20 @@ def digest(path):
 
 
 def build(source, output):
+    for name, expected in SOURCES.items():
+        if digest(source / name) != expected:
+            raise ValueError(name + " does not match the pinned model release")
     output.mkdir(parents=True, exist_ok=True)
     (output / "onnx").mkdir(exist_ok=True)
     analyst_graph(source / "onnx" / "decoder_model_merged_q4.onnx", output / "onnx" / "analyst_q4.onnx")
     inline(source / "onnx" / "embed_tokens_q4.onnx", output / "onnx" / "embed_tokens_q4.onnx")
     shutil.copyfile(source / "tokenizer.json", output / "tokenizer.json")
     compact_tokenizer(source / "tokenizer.json", output / "tokenizer.bin")
-    if (source / "LICENSE").exists():
-        shutil.copyfile(source / "LICENSE", output / "LICENSE")
-    files = {name: digest(output / name) for name in ("tokenizer.json", "tokenizer.bin", "onnx/embed_tokens_q4.onnx", "onnx/analyst_q4.onnx")}
+    shutil.copyfile(source / "LICENSE", output / "LICENSE")
+    files = {name: digest(output / name) for name in ("LICENSE", "tokenizer.json", "tokenizer.bin", "onnx/embed_tokens_q4.onnx", "onnx/analyst_q4.onnx")}
     manifest = dict(name="qwen3.5-0.8b", model="Qwen3.5-0.8B", parameters=873438784, license="Apache-2.0",
+                    license_source=LICENSE, license_revision=LICENSE_REVISION,
+                    modifications="Inlined external tensors; exposed hidden states; projected only the last token; added compact tokenizer.",
                     source=REPOSITORY, revision=REVISION, quantization="int4 weights, float32 activations", files=files)
     (output / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     return manifest

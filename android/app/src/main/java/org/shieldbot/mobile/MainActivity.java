@@ -427,7 +427,7 @@ public final class MainActivity extends Activity {
             heroLead.setText((threat.optString("action").equals("app_flagged") ? "Risky app flagged: " : "Quarantined: ") + what + " · " + threat.optString("reason"));
         } else if (on && files) {
             hero.set(new String[]{"PROTECTED", "IN REAL TIME."}, new int[]{WHITE, RED});
-            heroLead.setText("Downloads, chat media and new apps are checked on this device the moment they arrive. Nothing is uploaded.");
+            heroLead.setText("Watching supported downloads, chat media and new apps on this device.");
         } else if (on) {
             hero.set(new String[]{"PARTLY", "PROTECTED."}, new int[]{WHITE, AMBER});
             heroLead.setText("New and updated apps are being checked. Allow all-files access so ShieldBot can also catch dangerous downloads and chat attachments.");
@@ -479,7 +479,7 @@ public final class MainActivity extends Activity {
             if (!notify) setupRow("NOTIFICATIONS", "So ShieldBot can warn you the moment it finds something.", () -> {
                 if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
             });
-            if (!battery) setupRow("RUN UNRESTRICTED", "Stops Android from pausing protection to save battery. It uses no power while idle.", () -> {
+            if (!battery) setupRow("RUN UNRESTRICTED", "Reduces background restrictions on protection. Battery use varies.", () -> {
                 try {
                     startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
                 } catch (Exception error) {
@@ -549,7 +549,7 @@ public final class MainActivity extends Activity {
         LinearLayout panel = panel(true);
         LinearLayout head = sectionHead(panel, "SCAN");
         head.addView(pill(scanState, false));
-        TextView lead = sans("Every file is hashed in full, whatever its size, and archives and app packages are opened and checked inside.", 14, MUTED);
+        TextView lead = sans("ShieldBot hashes readable files and checks supported archives and app packages within scan limits.", 14, MUTED);
         lead.setPadding(0, 0, 0, dp(8));
         panel.addView(lead);
         panel.addView(button(busy ? "SCANNING…" : "CHOOSE A FILE ↗", "red", view -> {
@@ -682,7 +682,7 @@ public final class MainActivity extends Activity {
     private View gapCard(List<Finding> gaps) {
         LinearLayout card = card(false);
         card.addView(mono("PARTLY CHECKED · " + gaps.size() + (gaps.size() == 1 ? " FILE" : " FILES"), 11, WHITE, true));
-        TextView explain = sans("These are not threats. Each file was still checked as a whole against known threats; ShieldBot just could not open everything inside it, for example a password-protected or very large archive.", 13, MUTED);
+        TextView explain = sans("These checks were incomplete. For example, ShieldBot may not be able to inspect encrypted or very large archives. Treat these files as unverified.", 13, MUTED);
         explain.setPadding(0, dp(6), 0, 0);
         card.addView(explain);
         LinearLayout list = new LinearLayout(this);
@@ -739,7 +739,7 @@ public final class MainActivity extends Activity {
     private void buildApps() {
         LinearLayout panel = panel(true);
         sectionHead(panel, "APPS");
-        TextView lead = sans("Every app you install or update is checked automatically: its package against known threats, and the access it asks for against patterns used by banking trojans, SMS stealers and spyware.", 14, MUTED);
+        TextView lead = sans("With protection on, ShieldBot checks visible app installs and updates against known threats and looks for risky permission combinations.", 14, MUTED);
         lead.setPadding(0, 0, 0, dp(8));
         panel.addView(lead);
         SharedPreferences prefs = getSharedPreferences(GuardService.PREFS, MODE_PRIVATE);

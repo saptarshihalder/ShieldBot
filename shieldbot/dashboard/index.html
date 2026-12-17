@@ -17,7 +17,7 @@
       <img src="/icon.svg" alt="" width="40" height="40">
       <span class="brand-text">
         <strong class="dot-font">SHIELDBOT<i>.</i></strong>
-        <small>REALTIME PROTECTION<br>// LOCAL ENGINE · OFFLINE</small>
+        <small>REALTIME MONITOR<br>// LOCAL ENGINE</small>
       </span>
     </a>
     <nav class="nav" aria-label="Sections">
@@ -43,7 +43,7 @@
         <div class="hero-grid">
           <div class="hero-copy">
             <h1 id="hero-title" class="dot-font hero-title"><span id="hero-line-1">SHIELD</span><br><em id="hero-line-2">STARTING.</em></h1>
-            <p class="lead" id="hero-lead">Real-time protection runs on this device with no cloud account. Files, programs, downloads and links are checked locally before they can do anything.</p>
+            <p class="lead" id="hero-lead">Checking which monitors are running. You can also scan a file or check a link on this device.</p>
             <div class="actions">
               <button class="button red" data-action="quick">QUICK SCAN <span aria-hidden="true">↗</span></button>
               <button class="button white" data-action="full">FULL SCAN</button>
@@ -58,9 +58,9 @@
             </div>
             <div class="tiles">
               <div class="tile"><small>FILES CHECKED</small><b class="dot-font" id="t-scanned">0</b><span id="t-scanned-sub">SINCE START</span></div>
-              <div class="tile"><small>THREATS STOPPED</small><b class="dot-font" id="t-blocked">0</b><span id="t-blocked-sub">0 QUARANTINED</span></div>
+              <div class="tile"><small>SECURITY ACTIONS</small><b class="dot-font" id="t-blocked">0</b><span id="t-blocked-sub">0 QUARANTINED</span></div>
               <div class="tile"><small>DEFINITIONS</small><b class="dot-font" id="t-defs">—</b><span id="t-defs-sub">— INDICATORS</span></div>
-              <div class="tile"><small>FILES BACKED UP</small><b class="dot-font" id="t-backup">0</b><span id="t-backup-sub">RANSOMWARE ROLLBACK</span></div>
+              <div class="tile"><small>FILES VERSIONED</small><b class="dot-font" id="t-backup">0</b><span id="t-backup-sub">LOCAL VERSIONS</span></div>
             </div>
             <div class="glyph-bar">
               <div class="glyph-head mono"><span>GLYPH // PROTECTION LAYERS</span><span id="layers-summary">—</span></div>
@@ -126,7 +126,7 @@
     <section class="view" id="view-quarantine" hidden>
       <article class="panel">
         <div class="panel-head"><h2 class="dot-font">QUARANTINE</h2><span class="pill ghost mono" id="q-count">0 ITEMS</span></div>
-        <p class="lead small">Quarantined files are encrypted with this device's key and cannot run. Restoring a file you trust also allows it in future scans.</p>
+        <p class="lead small">The vault stores encrypted copies. A LOCKED file may still exist at its original path. Restore only files you trust: restoring also adds them to the allowlist.</p>
         <div class="segmented" role="group" aria-label="Quarantine filter">
           <button data-qfilter="open" aria-pressed="true">IN QUARANTINE</button>
           <button data-qfilter="all" aria-pressed="false">HISTORY</button>
@@ -144,7 +144,7 @@
         <div class="panel-head"><h2 class="dot-font">ACTIVITY</h2>
           <span class="pill mono" id="integrity"><i class="led"></i>CHECKING CHAIN</span>
         </div>
-        <p class="lead small">Every detection, block, restore and setting change is written to a signed, append-only journal on this device. Editing or removing an entry breaks the chain.</p>
+        <p class="lead small">ShieldBot records activity in a local journal. Each entry links to the previous one so the integrity check can flag changes in the chain.</p>
         <div class="actions"><button class="button" id="export">EXPORT JOURNAL</button></div>
         <ol class="feed full" id="journal"></ol>
       </article>
@@ -171,8 +171,8 @@
         <div class="panel-head"><h2 class="dot-font small">IN YOUR BROWSER</h2></div>
         <ol class="steps">
           <li>Open <code>chrome://extensions</code>, <code>edge://extensions</code> or <code>brave://extensions</code> and turn on Developer mode.</li>
-          <li>Choose <b>Load unpacked</b> and select the <code>browser-extension</code> folder from the ShieldBot download. In Firefox, open <code>about:debugging</code> and load <code>manifest.json</code>.</li>
-          <li>ShieldBot then replaces impersonation pages with a warning, covers password fields on suspicious pages and cancels dangerous downloads.</li>
+          <li>Extract <code>ShieldBot-browser-extension.zip</code>. Choose <b>Load unpacked</b> and select the folder containing <code>manifest.json</code>. In Firefox, use <code>about:debugging</code> to load that file temporarily.</li>
+          <li>The extension can warn about impersonation, cover suspicious password fields and request cancellation of flagged downloads.</li>
         </ol>
       </article>
     </section>

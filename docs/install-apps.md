@@ -1,62 +1,76 @@
 # Install ShieldBot
 
-## Windows
-
-Download `ShieldBot.exe` and double-click it. Protection starts and the console opens in an app window. Windows may warn that the file is from an unknown publisher because the build has no Authenticode signature; check its SHA-256 against `SHA256SUMS` from the same release first.
-
-Open **Settings** and choose **Start with this device** so protection returns after each sign-in. Programs, downloads and changes in your protected folders are checked from then on. Use **Stop protection** in Settings to turn it off; closing the window leaves protection running.
-
-For the AI model, download `ShieldBot-AI-Model.zip` (about 600 MB) and keep it next to `ShieldBot.exe` or in Downloads. ShieldBot checks the files against their manifest and installs the model on the next start. **Ask ShieldBot** in the console then shows **QWEN3.5-0.8B · READY**. Without the pack, links and messages are still checked by the rules and the fast models.
-
-## Linux
-
-On Ubuntu 24.04 x64, run these commands in the download folder.
-
-```sh
-chmod +x ShieldBot-linux-x64
-./ShieldBot-linux-x64
-```
-
-**Start with this device** installs a systemd user unit, or an XDG autostart entry where systemd is not available. Desktop alerts use `notify-send`.
-
-Install the AI model the same way as on Windows, or with `shieldbot model install ShieldBot-AI-Model.zip`. It goes to `~/.local/share/shieldbot/models`.
-
-**Full scan** reads every regular file on fixed and removable drives, whatever its size. Archive members are unpacked within limits on size, nesting and entry count, and anything that cannot be fully read is listed as incomplete. **Cancel scan** stops at the next file.
-
-## Android
-
-Android 8 or later can install `ShieldBot-Android.apk`. Open it on the phone and allow installs from the app that opened it if Android asks. It includes the Qwen3.5-0.8B model and is about 670 MB.
-
-`ShieldBot-Android-lite.apk` is the same app without the model, at 47 MB. To add the model later, open **Ask**, choose **Download in browser** under **AI model**, then come back and choose **Install from Downloads**. **Choose model file** installs `ShieldBot-AI-Model.zip` from anywhere else. The pack is unpacked into the app's private storage, every file is checked against its SHA-256 manifest before it is used, and the zip in Downloads can be deleted afterwards. It needs about 700 MB of free space, and **Remove model** frees it again.
-
-On first launch ShieldBot turns on real-time protection and asks for three things:
-
-- **All-files access**, so it can check new files in Downloads, Documents, Bluetooth and the WhatsApp, Telegram, Discord and Slack media folders as they arrive.
-- **Notifications**, so it can warn you about a threat or a risky app.
-- **Run unrestricted**, so Android does not pause protection to save battery. Idle monitoring and scan activity have different battery costs.
-
-Protection shows as a quiet status notification and restarts after a reboot. Confirmed threats are moved into a vault encrypted with an Android Keystore key, and suspicious files raise an alert so you can quarantine or allow them. Files of any size are hashed in full, and app packages and archives are opened and checked inside.
-
-ShieldBot monitors visible package installation and update events, and **Apps** checks everything already installed. Flagged apps show why they were flagged and offer **Uninstall**.
-
-Share a link or a message from any app to ShieldBot, or paste it into **Ask**, to have it checked by the rules, the fast models and the Qwen3.5-0.8B model. When something is flagged, ShieldBot says in one sentence what the scam is after and what to do. The app has no internet permission.
-
-**Turn on message shield** under **Ask** lets ShieldBot read message notifications. The service checks message text made available by supported apps through Android notifications. A likely scam raises an alert that explains it. The notification journal records the app name and verdict. The AI model loads only when a message needs a closer look and is unloaded again after two minutes.
-
-## Browser extension
-
-Unzip `ShieldBot-browser-extension.zip`. In Chrome, Edge or Brave, open the extensions page, turn on developer mode, choose **Load unpacked** and select the unzipped folder. In Firefox, open `about:debugging`, choose **This Firefox** and load `manifest.json`.
+These instructions describe **0.8.1**. On [GitHub Releases](https://github.com/saptarshihalder/ShieldBot/releases), check the tag and expand **Assets**. Only the files listed there are available for that release. The [portable-v0.6.0 build](https://github.com/saptarshihalder/ShieldBot/releases/tag/portable-v0.6.0) predates the Lite APK, model pack and extension downloads. If a package is missing, don't substitute a file from another release. You can [try the desktop checks from source](../README.md#try-it-from-source).
 
 ## Verify downloads
 
-Compare each file with `SHA256SUMS` from the same release. [Releases](https://github.com/saptarshihalder/ShieldBot/releases/latest)
+Download `SHA256SUMS` from the **same release**. In the download directory, calculate the hash of each file you plan to use and compare it to the line with that exact filename.
 
-## Release signing
+Windows PowerShell:
 
-Both APK variants use the same application ID. An in-place upgrade from the 0.6.0 release requires its original signing key. The release workflow checks the certificate SHA-256 fingerprint of both tested APKs before uploading them to the draft.
-
-```text
-4aa7dfc60369d4b309bf584e5858686ad8e6f1c633856786e0eb880a0db4e47a
+```powershell
+Get-FileHash .\ShieldBot.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS
 ```
 
-Maintainers configure the original keystore using the repository Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. If signing is unavailable, restore these secrets and rerun the failed Android and publication jobs for the existing release tag. The workflow publishes after verifying all six downloads and producing `SHA256SUMS`.
+Linux:
+
+```sh
+sha256sum ShieldBot-linux-x64
+cat SHA256SUMS
+```
+
+Substitute the APK or ZIP filename as needed. The 64 hexadecimal characters must match, ignoring case. If a line is missing or the hash differs, stop. A match confirms file integrity against the list, not the identity of the publisher.
+
+## Windows and Linux
+
+- **Windows x64:** open `ShieldBot.exe`. It has no Authenticode signature, so Windows may report an unknown publisher.
+- **Ubuntu 24.04 x64:** run `chmod +x ShieldBot-linux-x64` and then `./ShieldBot-linux-x64` from the download directory. Desktop alerts use `notify-send`. The [privileged Linux service](linux-deployment.md) is a separate installation.
+
+The launcher opens a local dashboard and starts background monitoring. For a scanner-only session, run `./ShieldBot-linux-x64 gui --no-protection` or `.\ShieldBot.exe gui --no-protection`. Review **Settings → Protected folders** before relying on it. **Start with this device** enables startup at sign-in. Closing the window leaves monitoring active; choose **Settings → Stop protection** to stop it.
+
+**Scan coverage.** Full scans inspect readable regular files on detected local volumes. Check the incomplete and excluded counts: permissions, unsupported compression and archive limits can leave gaps. Background checks cover selected file types and paths. Changes can be read or executed before a check finishes. Keep native endpoint protection and independent backups enabled. [Monitoring details](realtime.md)
+
+**Local data.** The monitor can create hidden decoy documents, keep local versions of eligible personal files and quarantine flagged files. A locked original may remain until removal succeeds. Review the quarantine status before restoring: the dashboard also adds restored content to the allowlist. Saved versions have size and storage limits.
+
+**Optional model.** Verify `ShieldBot-AI-Model.zip` before running the launcher. If no model is installed, the launcher looks for that filename beside the executable and in your Downloads folder. With the Python package installed, you can instead run:
+
+```sh
+shieldbot model install ShieldBot-AI-Model.zip
+shieldbot model status
+```
+
+Without the pack, **Ask ShieldBot** still checks links and messages using rules and lightweight classifiers. Inference runs locally. Definition updates can use the network; the Windows AMSI provider may also apply its own cloud policies.
+
+## Android
+
+**Moving from 0.6.0?** Install **ShieldBot Next** (`org.shieldbot.mobile.next`) as a new app. It has a different signing key and application ID from ShieldBot (`org.shieldbot.mobile`). The apps can coexist, but settings, permissions and private data do not transfer. If an earlier build runs a monitor, stop it before starting the new one. Review any stored items in that app before uninstalling it. Uninstalling deletes its private data.
+
+Choose **one** APK on Android 8 or later. Full and Lite share the same application ID and cannot be installed side by side with each other.
+
+| File | Model |
+|---|---|
+| `ShieldBot-Android.apk` | Includes Qwen3.5-0.8B. |
+| `ShieldBot-Android-lite.apk` | Uses fast checks by default. The model pack is optional. |
+
+If you have Android SDK Build Tools, run `apksigner verify --print-certs ShieldBot-Android.apk` (or use the Lite filename) and compare the signer’s SHA-256 fingerprint with the matching release notes. Open the verified APK on the phone and review Android's installation prompt.
+
+### Permissions and scope
+
+- **All-files access** lets the app check readable shared storage, including downloads and supported media folders. It does not grant access to other apps' private storage.
+- **Notifications** lets ShieldBot Next display alerts. **Run unrestricted** can reduce background interruptions at a battery cost.
+- **Apps** checks visible installed packages. A warning about requested permissions is a reason to review the app, not proof of malware.
+- **Ask** checks a message or link you paste or share. **Turn on message shield** separately grants access to notification content. Only enable this if you want the service to read notifications. The Android app itself does not request Internet permission.
+
+### Add Qwen to Lite
+
+Get `ShieldBot-AI-Model.zip` from the matching release and verify it. **Ask → AI model → Download in browser** opens the latest release's pack, which may differ from your installed version. Keep at least 720 MiB free in addition to the download. Choose **Install from Downloads** if shown, or **Choose model file** to select the ZIP. The app checks the model files against the pack manifest. **Remove model** removes the separately installed model without disabling the fast checks.
+
+## Browser extension
+
+Extract `ShieldBot-browser-extension.zip`. The extension requests access to pages, tabs and downloads. Review the [manifest](../browser-extension/manifest.json) before enabling it.
+
+- **Chrome, Edge or Brave:** open the extensions page, enable Developer mode, choose **Load unpacked** and select the directory containing `manifest.json`.
+- **Firefox 121+:** open `about:debugging`, choose **This Firefox → Load Temporary Add-on**, then select `manifest.json`. This installation lasts until the browser restarts.
+
+Maintainers: see [release signing and publication checks](releasing.md).

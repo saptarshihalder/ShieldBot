@@ -10,15 +10,15 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-d
 const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const ACTIONS = {
-  quarantine: ["THREAT QUARANTINED", "red"],
+  quarantine: ["COPY IN VAULT", "red"],
   quarantine_completed: ["QUARANTINE COMPLETED", "red"],
   quarantine_failed: ["COULD NOT ISOLATE", "red"],
-  process_blocked: ["PROGRAM BLOCKED", "red"],
-  ransomware_blocked: ["RANSOMWARE STOPPED", "red"],
+  process_blocked: ["PROGRAM FLAGGED", "red"],
+  ransomware_blocked: ["RANSOMWARE ALERT", "red"],
   ransomware_file_restored: ["FILE ROLLED BACK", "amber"],
   suspicious: ["SUSPICIOUS FILE", "amber"],
   link_flagged: ["LINK FLAGGED", "amber"],
-  message_flagged: ["SCAM MESSAGE", "amber"],
+  message_flagged: ["MESSAGE FLAGGED", "amber"],
   restore: ["RESTORED FROM QUARANTINE", ""],
   delete: ["DELETED FROM QUARANTINE", ""],
   definitions_updated: ["DEFINITIONS UPDATED", "on"],
@@ -43,10 +43,10 @@ const LAYERS = [
   ["canaries", "CANARIES"], ["auto_update", "UPDATES"], ["selfguard", "WATCHDOG"],
 ];
 const TOGGLES = [
-  ["realtime", "REAL-TIME FILE SHIELD", "Scan new and changed files in protected folders and quarantine threats on arrival."],
-  ["process_gate", "PROGRAM GATE", "Hold each new program until its file is checked, and stop it if it is malicious."],
-  ["ransomware", "RANSOMWARE SHIELD", "Version personal files, stop mass encryption and roll damaged files back."],
-  ["canaries", "CANARY FILES", "Place hidden bait documents that no legitimate program should change."],
+  ["realtime", "REAL-TIME FILE SHIELD", "Check selected files in watched folders and try to quarantine flagged items."],
+  ["process_gate", "PROGRAM GATE", "Check newly detected programs and try to stop flagged processes. They may already be running."],
+  ["ransomware", "RANSOMWARE SHIELD", "Watch for unusual file changes and try to restore files with saved versions."],
+  ["canaries", "CANARY FILES", "Place hidden decoy documents in selected folders to detect unexpected changes."],
   ["auto_update", "AUTOMATIC UPDATES", "Fetch signed definition updates in the background when online."],
 ];
 
@@ -157,15 +157,15 @@ function renderShield(guard) {
   if (!guard) {
     text("hero-line-1", "SCANNER");
     text("hero-line-2", "ONLY.");
-    text("hero-lead", "Real-time protection is not running in this window. Start ShieldBot normally to protect this device continuously.");
+    text("hero-lead", "This window runs on-demand scans only. Start ShieldBot normally to enable background monitoring.");
   } else if (recent) {
-    text("hero-line-1", "THREAT");
-    text("hero-line-2", "STOPPED.");
-    text("hero-lead", (ACTIONS[recent.action] || ["Threat blocked"])[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) + ": " + describe(recent));
+    text("hero-line-1", "SECURITY");
+    text("hero-line-2", "EVENT.");
+    text("hero-lead", (ACTIONS[recent.action] || ["Security event"])[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) + ": " + describe(recent));
   } else if (healthy) {
-    text("hero-line-1", "PROTECTED");
-    text("hero-line-2", "IN REAL TIME.");
-    text("hero-lead", "Files, programs and downloads are checked on this device before they can run. Personal files are versioned so ransomware damage can be rolled back.");
+    text("hero-line-1", "MONITOR");
+    text("hero-line-2", "ACTIVE.");
+    text("hero-lead", "ShieldBot watches selected folders. Files can open before a check finishes. Recovery depends on available versions, so keep separate backups.");
   } else {
     text("hero-line-1", "PROTECTION");
     text("hero-line-2", "REDUCED.");
@@ -174,7 +174,7 @@ function renderShield(guard) {
   title.classList.toggle("ok", healthy && !recent);
   const live = byId("live");
   live.className = "live " + (!guard ? "warn" : recent ? "bad" : healthy ? "ok" : "warn");
-  text("live-text", !guard ? "SCANNER" : recent ? "THREAT" : healthy ? "PROTECTED" : "REDUCED");
+  text("live-text", !guard ? "SCANNER" : recent ? "THREAT" : healthy ? "MONITORING" : "REDUCED");
   text("platform-code", state.platform === "win32" ? "WIN" : "LNX");
   text("uptime", guard ? "UPTIME " + ago(guard.uptime) : "NO GUARD");
   const counters = guard?.counters || {};
@@ -186,7 +186,7 @@ function renderShield(guard) {
   text("t-defs", "V" + state.definitions);
   text("t-defs-sub", number.format(state.signatures) + " INDICATORS");
   text("t-backup", number.format(guard?.backup?.files || 0));
-  text("t-backup-sub", guard ? (guard.backup.bytes / 1048576).toFixed(1) + " MB VERSIONED" : "RANSOMWARE ROLLBACK");
+  text("t-backup-sub", guard ? (guard.backup.bytes / 1048576).toFixed(1) + " MB VERSIONED" : "LOCAL VERSIONS");
   const layers = LAYERS.map(([key, label]) => [label, key === "selfguard" ? Boolean(guard) : Boolean(settings[key])]);
   const active = layers.filter(([, on]) => on).length;
   text("layer-count", active);
@@ -200,7 +200,7 @@ function renderShield(guard) {
   });
   const legend = layers.map(([label, on]) => `${on ? "■" : "□"} ${label}`).join("   ");
   text("glyph-legend", legend);
-  text("engine-mode", guard?.process_gate?.active ? "PROGRAM GATE ARMED" : "OFFLINE ENGINE");
+  text("engine-mode", guard?.process_gate?.active ? "PROGRAM GATE ARMED" : "LOCAL ENGINE");
   const feed = (state.journal || []).slice(0, 8);
   const key = feed.map((e) => e.seq ?? e.time).join(",");
   if (key !== lastFeed) {
@@ -267,7 +267,7 @@ function renderScan() {
           try {
             await api("isolate", { path: event.path });
             byId("detail").close();
-            notice("Moved to quarantine.");
+            notice("Copy saved. Check Quarantine for the original file’s status.");
           } catch (error) {
             notice(error.message);
           }
@@ -348,7 +348,7 @@ function explain(verdict) {
   if (verdict.signatures?.length) return "Matched a known threat signature in ShieldBot's definitions.";
   const top = (verdict.reasons || []).filter((r) => r.weight > 0).sort((a, b) => b.weight - a.weight)[0];
   const words = {
-    ransomware_behavior: "Encrypted personal files in a burst and was stopped by the ransomware shield.",
+    ransomware_behavior: "Flagged after a burst of changes to personal files. Check Activity for the response.",
     auto_executing_macro: "A document macro that runs on open and launches other programs.",
     process_injection: "Can write code into other running programs.",
     executable_disguised_as_document: "A program pretending to be a document or picture.",
@@ -601,7 +601,7 @@ async function updateAutostart() {
   } catch {}
 }
 byId("quit").addEventListener("click", () => {
-  if (confirm("Stop real-time protection? Your device will not be protected until ShieldBot is opened again.")) {
+  if (confirm("Stop ShieldBot monitoring? Start ShieldBot again to resume background checks.")) {
     run("quit", {}, () => "Protection stopped.");
   }
 });

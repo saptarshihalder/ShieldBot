@@ -1,53 +1,57 @@
 # ShieldBot
 
-ShieldBot is an on-device endpoint security project for Windows, Linux and Android. It scans files and archives, monitors selected folders, and checks suspicious links and messages locally. The Linux demo shows an ordinary document passing a watched-folder check and the harmless EICAR test file being held.
+ShieldBot checks files, links, messages and Android apps on the device. In this Linux demo, both files are on an approved list, but only `notes.txt` reaches the release folder. A signature match holds back the harmless EICAR test file.
 
-![Linux screen recording showing notes.txt released and eicar-test.txt held after a signature match](docs/media/realtime-detection-demo.gif)
+![ShieldBot's watched folder releases notes.txt and holds eicar-test.txt](docs/media/realtime-detection-demo.gif)
 
-[Release downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Installation guide](docs/install-apps.md) · [Demo video](docs/media/realtime-detection-demo.mp4?raw=true) · [CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
+[Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Install and verify](docs/install-apps.md) · [Demo video](docs/media/realtime-detection-demo.mp4?raw=true) · [Evaluation](docs/evaluation.md) · [CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
 
-## Implemented features and compatibility
+## Try it from source
 
-This table describes the **0.8.0 source tree**. Match the tag and asset list on the downloads page to the version you install. The earlier 0.6.0 release contains the desktop launchers and one Android APK.
-
-| Platform | Install | Coverage |
-|---|---|---|
-| Windows x64 | `ShieldBot.exe` | Local drive scans, folder monitoring, process checks, quarantine and restore. The executable is unsigned. |
-| Ubuntu 24.04 x64 | `ShieldBot-linux-x64` | Local filesystem scans, folder monitoring and quarantine. The separately installed privileged Linux service supports pre-execution decisions on configured mounts. |
-| Android 8+ | `ShieldBot-Android.apk` or `ShieldBot-Android-lite.apk` | Readable shared storage and archives, installed-app checks, and optional message notification checks. Android permissions determine coverage. |
-| Chromium browsers and Firefox | `ShieldBot-browser-extension.zip` | Local link and impersonation checks. Install unpacked in Chromium or temporarily in Firefox. |
-
-Full scans stream regular files. Archive expansion and nesting have separate inspection budgets. Reports record incomplete checks when an object is inaccessible or an archive reaches a budget. Verified detections and heuristic warnings have different meanings. [Scan coverage and permissions](docs/install-apps.md)
-
-## On-device models
-
-The fast classifiers score message text, hostnames and Android permission lists. The optional 4-bit Qwen3.5-0.8B ONNX model supplies features to task-specific classifiers and can explain a flagged message. The full APK bundles the model. Desktop and Android Lite users can install `ShieldBot-AI-Model.zip` separately.
-
-```mermaid
-flowchart LR
-    Files[Files and archives] --> Inspect[Signatures and format checks]
-    Text[Links, messages and app permissions] --> Fast[Rules and fast classifiers]
-    Text --> Qwen[Optional local Qwen model]
-    Fast --> Assess[Risk assessment]
-    Qwen --> Assess
-    Inspect --> Result[Finding with evidence]
-    Assess --> Result
-    Result --> Action[Alert, review or quarantine]
-```
-
-## Run from source
+From the repository root in a Python 3.11 or 3.12 virtual environment:
 
 ```sh
 python -m pip install '.[realtime]'
-shieldbot gui
+shieldbot scan README.md
+shieldbot ask --fast "Lunch at noon tomorrow?"
 ```
 
-For a single check, use `shieldbot scan PATH` or `shieldbot ask --fast "Lunch at noon tomorrow?"`. Open the installation guide for packaged downloads, model installation and checksum verification.
+The scan leaves the file in place. Check the summary for matches, incomplete checks and exclusions. A clean result covers only what was inspected. `shieldbot gui --no-protection` opens just the scanner. `shieldbot gui` also starts a background monitor that can quarantine files automatically.
 
-## Research and roadmap
+## Implemented features and compatibility
 
-**Experimental.** The repository includes behavior-model experiments, witnessed artifact release, and trained security heads. Internal classifier measurements describe specific datasets and thresholds. End-to-end antivirus effectiveness requires separate evaluation. [Evaluation methods and results](docs/evaluation.md) · [Technical guide](docs/technical-guide.md)
+This table describes the **0.8.1 source tree**. Check the release tag and assets before installing. The [0.6.0 release](https://github.com/saptarshihalder/ShieldBot/releases/tag/portable-v0.6.0) includes two desktop launchers and one Android scanner. **ShieldBot Next is a separate Android install**, not an update to that scanner.
 
-**Planned validation.** Independent endpoint testing, larger external datasets, and measured false-alarm and resource costs on physical Android devices.
+| Platform | What it checks | Notes |
+|---|---|---|
+| Windows x64 | Files, ZIP contents, watched folders and processes | Unsigned executable. Folder checks follow filesystem changes. |
+| Ubuntu 24.04 x64 | Files, watched folders and processes | The privileged [pre-execution service](docs/linux-deployment.md) is separate and allows execution on timeout. |
+| Android 8+ | Readable shared storage, apps and optional message notifications | Access depends on permissions. Full includes Qwen; Lite can add it later. |
+| Chromium browsers, Firefox 121+ | Links, brand impersonation and download URLs | Load unpacked in Chromium or temporarily in Firefox. |
 
-[Real-time monitoring](docs/realtime.md) · [Definition updates](docs/definitions.md) · [Linux deployment](docs/linux-deployment.md) · [User-space license](LICENSE) · [Kernel license](ebpf/COPYING)
+## On-device models
+
+```mermaid
+flowchart LR
+    Files[Files and archives] --> Scan[Signatures and format checks]
+    Scan --> Report[Report, hold or quarantine]
+    Input[Messages, hosts and app permissions] --> Fast[Fast classifier]
+    Input --> Qwen[Optional Qwen features]
+    Fast --> Score[Risk score]
+    Qwen --> Score
+    Score --> Review[Warning or review]
+    Input --> Rules[Rules]
+    Rules --> Review
+```
+
+The optional 4-bit Qwen3.5-0.8B ONNX model feeds task-specific classifiers and can explain flagged messages. It is not required for file scanning.
+
+## Evidence and limits
+
+At an interpolated 1% false-positive rate, the combined message classifier caught **75%** of scams on Scam Shield (95% CI: 56–97%) and **5%** on MOZ-Smishing (0–20%). Each test had 100 positive and 100 negative samples. These are classifier results, not overall antivirus detection rates. [Curves, confidence intervals, frozen thresholds and reproduction steps](docs/evaluation.md)
+
+**Experimental:** behavioral prediction, file recovery and witnessed release of generated artifacts. [Technical guide](docs/technical-guide.md)
+
+**Planned validation:** independent endpoint tests, larger external datasets and battery, memory and false-alarm measurements on physical phones.
+
+[Folder monitoring](docs/realtime.md) · [Definition updates](docs/definitions.md) · [User-space license](LICENSE) · [Kernel license](ebpf/COPYING)
