@@ -1,0 +1,241 @@
+{
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "threads": 2,
+  "versions": {
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3"
+  },
+  "peak_rss_kib_linux": 1216260,
+  "bootstrap_replicates": 500,
+  "per_class": 100,
+  "cohorts": {
+    "NATICUSdroid": {
+      "positive": 100,
+      "negative": 100,
+      "calibration_negatives": 100,
+      "variants": {
+        "rules": {
+          "threshold": 35.00000000000001,
+          "pr_auc_trapezoid": 0.5010735294117646,
+          "roc_auc": {
+            "value": 0.49135000000000006,
+            "ci95": [
+              0.44651125,
+              0.53028875
+            ]
+          },
+          "average_precision": {
+            "value": 0.5026470588235294,
+            "ci95": [
+              0.49,
+              0.53
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.01125,
+            "ci95": [
+              0.004223214285714286,
+              0.03
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "classical": {
+          "threshold": 3.5621000100000004,
+          "pr_auc_trapezoid": 0.9944308103230812,
+          "roc_auc": {
+            "value": 0.9944999999999999,
+            "ci95": [
+              0.9881475,
+              0.999
+            ]
+          },
+          "average_precision": {
+            "value": 0.994459159911933,
+            "ci95": [
+              0.9881046532423913,
+              0.9989953905033033
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.92,
+            "ci95": [
+              0.76,
+              0.98
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.65,
+            "ci95": [
+              0.56,
+              0.7452499999999997
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "qwen": {
+          "threshold": 4.768000000000001,
+          "pr_auc_trapezoid": 0.9669694220861528,
+          "roc_auc": {
+            "value": 0.969,
+            "ci95": [
+              0.947095,
+              0.9873000000000001
+            ]
+          },
+          "average_precision": {
+            "value": 0.9671544131217793,
+            "ci95": [
+              0.9432438113292456,
+              0.9872882835084947
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.59,
+            "ci95": [
+              0.46,
+              0.8
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.57,
+            "ci95": [
+              0.48,
+              0.67
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.01,
+            "ci95": [
+              0.0,
+              0.035249999999999775
+            ]
+          }
+        },
+        "fused": {
+          "threshold": 3.8780623994239165,
+          "pr_auc_trapezoid": 0.9935311664004924,
+          "roc_auc": {
+            "value": 0.9934999999999999,
+            "ci95": [
+              0.9847275,
+              0.9989000000000001
+            ]
+          },
+          "average_precision": {
+            "value": 0.9935638306451952,
+            "ci95": [
+              0.9847823037170922,
+              0.9990083987731047
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.92,
+            "ci95": [
+              0.71,
+              0.98
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.64,
+            "ci95": [
+              0.54,
+              0.74
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "rules_and_fusion": {
+          "threshold": 0.9797285569137743,
+          "pr_auc_trapezoid": 0.9917747919867448,
+          "roc_auc": {
+            "value": 0.9913,
+            "ci95": [
+              0.9813474999999999,
+              0.9981
+            ]
+          },
+          "average_precision": {
+            "value": 0.9918143821384351,
+            "ci95": [
+              0.982492610068994,
+              0.9982380844036403
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.92,
+            "ci95": [
+              0.71,
+              0.98
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.64,
+            "ci95": [
+              0.54,
+              0.74
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "latency_ms": {
+        "rules_ms": {
+          "p50": 0.008527000090907677,
+          "p95": 0.010513999927752588
+        },
+        "classical_ms": {
+          "p50": 0.4426164999813409,
+          "p95": 1.4605106499629963
+        },
+        "qwen_ms": {
+          "p50": 598.0185039999242,
+          "p95": 787.3734192000255
+        },
+        "all_ms": {
+          "p50": 598.4580954999501,
+          "p95": 789.3969337500038
+        },
+        "cpu_ms": {
+          "p50": 1631.3871700000107,
+          "p95": 2012.537908950004
+        }
+      }
+    }
+  }
+}

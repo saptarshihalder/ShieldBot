@@ -50,3 +50,13 @@ Unzip `ShieldBot-browser-extension.zip`. In Chrome, Edge or Brave, open the exte
 ## Verify downloads
 
 Compare each file with `SHA256SUMS` from the same release. [Releases](https://github.com/saptarshihalder/ShieldBot/releases/latest)
+
+## Release signing
+
+Both APK variants use the same application ID. An in-place upgrade from the 0.6.0 release requires its original signing key. The release workflow checks the certificate SHA-256 fingerprint of both tested APKs before uploading them to the draft.
+
+```text
+4aa7dfc60369d4b309bf584e5858686ad8e6f1c633856786e0eb880a0db4e47a
+```
+
+Maintainers configure the original keystore using the repository Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. If signing is unavailable, restore these secrets and rerun the failed Android and publication jobs for the existing release tag. The workflow publishes after verifying all six downloads and producing `SHA256SUMS`.
