@@ -13,14 +13,14 @@ shieldbot witness-demo --divergent
 
 User-space code is Apache-2.0. The eBPF and kernel code is GPL-2.0-only. [User-space license](../LICENSE) · [Kernel license](../ebpf/COPYING)
 
-To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot_0.8.0_all.deb` and install with `sudo apt install ./shieldbot_0.8.0_all.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](linux-deployment.md) and [release completion checks](milestones.md).
+To try execution monitoring on a disposable Ubuntu VM, build with `packaging/deb/build.sh shieldbot.deb` and install with `sudo apt install ./shieldbot.deb`. The install starts a systemd service in enforcement mode. See the [Linux deployment and validation guide](linux-deployment.md) and [release checklist](releasing.md).
 
 ## Run locally
 
 Use Python 3.11 or later. The demo, benchmark smoke test, and unit tests run without credentials. The relay integration test uses an ephemeral TLS server on loopback.
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install ".[realtime,updates]"
 python -m shieldbot demo
 python -m shieldbot demo --json
 python -m shieldbot benchmark
@@ -142,7 +142,7 @@ Trusted telemetry adapters can supply `provenance.TraceFrame` objects to `slice_
 
 `python -m shieldbot windows-scan FILE` calls the Windows AMSI scanner for an explicitly supplied file. The configured provider handles classification, and its own policies may govern cloud lookups. This is a client command intended to coexist with the active provider. The `watch` command also uses AMSI for live folder inspections. System-wide Windows execution interception and rollback remain platform work. [AmsiScanBuffer](https://learn.microsoft.com/en-us/windows/win32/api/amsi/nf-amsi-amsiscanbuffer)
 
-`packaging/deb/build.sh shieldbot_0.8.0_all.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
+`packaging/deb/build.sh shieldbot.deb` builds a Debian CLI package without installing it. The optional TUF command `python -m shieldbot updates --help` verifies and downloads a named target for manual review. Bootstrap a dedicated metadata cache with the operator's trusted root, and serialize updater calls against that cache. Use your own published TUF repository and the optional `tuf` dependency. The repository contains no release signing keys. [TUF client API](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html)
 
 ## Benchmark provenance
 
@@ -179,4 +179,4 @@ flowchart TD
 3. Get the challenge with `python -m shieldbot review --db witnessed.sqlite3 challenge PLAN_ID`. The challenge contains the input snapshot digests and output paths, without the candidate output digests. Give both lanes the challenge and frozen inputs. The replay lane repeats the job in a separately provisioned offline environment. The reference lane computes the expected files using a reviewed implementation or trusted precomputed output. Each signs its own result with `Challenge.attest` after checking the bytes and the independently established run identity. Keep private keys outside the workload and provision the lanes separately.
 4. Submit the array of two signed statements with `python -m shieldbot review --db witnessed.sqlite3 approve PLAN_ID --proof proofs.json`. The broker verifies both signatures and matches every output against the staged bytes. It records the accepted proof and publishes in one SQLite transaction. Changed dependencies require a fresh run and signed proof. Brokered network release stays disabled for witnessed workspaces.
 
-The current implementation supplies the protocol, release gate, and local demo. Deployment supplies the independent workers, pinned identities, input acquisition, and key custody. The guarantee covers the declared bytes and their recorded inputs. Shared compromised inputs, keys, or toolchains can produce agreeing but unsafe results. Keep nondeterministic desktop jobs in the existing supervised containment workflow.
+The current implementation supplies the protocol, release gate, and local demo. Deployment supplies the independent workers, pinned identities, input acquisition, and key custody. The check covers only the declared bytes and their recorded inputs. Shared compromised inputs, keys, or toolchains can produce agreeing but unsafe results. Keep nondeterministic desktop jobs in the existing supervised containment workflow.

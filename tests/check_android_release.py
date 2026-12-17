@@ -8,7 +8,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-PACKAGE = "org.shieldbot.mobile"
+PACKAGE = "org.shieldbot.mobile.next"
+ACTIVITY = f"{PACKAGE}/org.shieldbot.mobile.MainActivity"
 DOWNLOAD = "/sdcard/ShieldBotSmoke"
 LAYOUT = "/data/local/tmp/shieldbot-layout.xml"
 EICAR = bytes.fromhex(
@@ -26,6 +27,12 @@ def layout():
     return ET.fromstring(adb("exec-out", "cat", LAYOUT))
 
 
+def check_crash():
+    crash = adb("logcat", "-b", "crash", "-d")
+    if f"Process: {PACKAGE}," in crash or f">>> {PACKAGE} <<<" in crash:
+        raise AssertionError(f"{PACKAGE} crashed:\n{crash}")
+
+
 def await_node(predicate, description, timeout=45):
     latest = None
     deadline = time.monotonic() + timeout
@@ -34,21 +41,25 @@ def await_node(predicate, description, timeout=45):
             latest = layout()
             nodes = list(latest.iter("node"))
             if any(n.get("text") == "Pixel Launcher isn't responding" for n in nodes):
-                close = next(n for n in nodes if n.get("text") == "Close app" and n.get("package") == "android")
-                tap(close)
-                continue
+                close = next((n for n in nodes if n.get("text") == "Close app" and n.get("package") == "android"), None)
+                if close is not None:
+                    tap(close)
+                    continue
             for node in nodes:
                 if predicate(node):
                     return node
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError):
             pass
+        check_crash()
         time.sleep(.6)
     contents = ET.tostring(latest, encoding="unicode") if latest is not None else "No view hierarchy"
     raise AssertionError(f"Missing {description}. Last layout:\n{contents}")
 
 
 def text(value):
-    return await_node(lambda node: node.get("text", "").casefold() == value.casefold(), value)
+    return await_node(
+        lambda node: node.get("package") == PACKAGE and node.get("text", "").casefold() == value.casefold(), value,
+    )
 
 
 def tap(node):
@@ -64,14 +75,17 @@ def begin():
 def completed(matches):
     text("Scan complete")
     seen = await_node(
-        lambda node: re.search(rf"\b{matches} THREATS · \d+ SUSPICIOUS · \d+ INCOMPLETE", node.get("text", "")),
+        lambda node: node.get("package") == PACKAGE and
+        re.search(rf"\b{matches} THREATS · 0 SUSPICIOUS · 0 INCOMPLETE", node.get("text", "")),
         f"{matches} matches",
     )
     print(seen.get("text"), flush=True)
 
 
 def run(apk, evidence):
-    subprocess.run(["adb", "uninstall", PACKAGE], capture_output=True)
+    if not re.fullmatch(r"emulator-\d+", adb("get-serialno").strip()):
+        raise RuntimeError("Only run this destructive smoke test on a disposable Android emulator")
+    subprocess.run(["adb", "uninstall", PACKAGE], capture_output=True, timeout=60)
     adb("install", "-g", apk)
     adb("shell", "rm", "-rf", DOWNLOAD)
     adb("logcat", "-c")
@@ -83,7 +97,11 @@ def run(apk, evidence):
         with ZipFile(root / "shieldbot-archive.zip", "w", compression=ZIP_DEFLATED) as archive:
             archive.writestr("test-fixture.txt", EICAR)
         adb("push", root / "shieldbot-benign.txt", DOWNLOAD + "/shieldbot-benign.txt")
-        print(adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity", "--es", "tab", "scan"), flush=True)
+        launch = adb("shell", "am", "start", "-W", "-n", ACTIVITY, "--es", "tab", "scan")
+        print(launch, flush=True)
+        if "Status: ok" not in launch:
+            check_crash()
+            raise AssertionError(f"Failed to launch {ACTIVITY}: {launch}")
         text("Ready")
 
         begin()
@@ -118,14 +136,16 @@ def run(apk, evidence):
         completed(2)
         (evidence / (apk.stem + "-scan.png")).write_bytes(adb("exec-out", "screencap", "-p", binary=True))
         pid = adb("shell", "pidof", PACKAGE).strip()
-        adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity", "-a",
+        adb("shell", "am", "start", "-W", "-n", ACTIVITY, "-a",
             "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT",
             "'Lunch is at noon tomorrow.'")
         engine = "FAST MODELS" if "lite" in apk.name else "QWEN3.5-0.8B ON THIS PHONE"
-        await_node(lambda n: n.get("text", "").startswith(engine + " · RISK "), "local message verdict", timeout=180)
+        await_node(
+            lambda n: n.get("package") == PACKAGE and n.get("text", "").startswith(engine + " · RISK "),
+            f"{engine} message verdict", timeout=180,
+        )
         assert adb("shell", "pidof", PACKAGE).strip() == pid
-        crash = adb("logcat", "-b", "crash", "-d")
-        assert "Process: " + PACKAGE not in crash, crash
+        check_crash()
         print(f"{apk.name}: Android 15, benign file, raw and archived EICAR, {engine} message verdict", flush=True)
 
 

@@ -8,3 +8,9 @@ __pycache__/
 /build/
 /dist/
 /*.egg-info/
+
+# Android signing material, never source or release files
+*.jks
+*.keystore
+*.p12
+*.pfx

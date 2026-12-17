@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ShieldBot Web Guard",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Offline protection against phishing pages, brand impersonation and dangerous downloads.",
   "permissions": [
     "webNavigation",
