@@ -12,6 +12,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 
 [project.optional-dependencies]
+evaluation = ["onnx>=1.17,<2", "scikit-learn>=1.5,<2", "matplotlib>=3.8,<4"]
 updates = ["tuf>=6.0,<6.1", "filelock>=3.16,<4"]
 realtime = ["magika>=1.0.3,<2", "watchfiles>=1.1,<2"]
 
@@ -27,3 +28,4 @@ include = ["shieldbot*"]
 
 [tool.setuptools.package-data]
 shieldbot = ["data/*.json", "dashboard/*"]
+"shieldbot.research" = ["evaluation_sources.json"]

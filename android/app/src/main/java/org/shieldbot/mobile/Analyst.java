@@ -33,7 +33,7 @@ final class Analyst implements AutoCloseable {
     static final String PACK = "qwen3.5-0.8b";
     private static final int HIDDEN = 1024;
     private static final Set<Integer> END = new HashSet<>(Arrays.asList(248044, 248046));
-    private static final Pattern SPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern SPACE = Pattern.compile("\\s+", Cortex.UNICODE);
     private static final Map<String, String[]> ASK = new HashMap<>();
 
     static final String LEAD = "It is trying to";

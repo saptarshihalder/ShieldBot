@@ -1,0 +1,26 @@
+{
+  "test.csv": {
+    "url": "https://huggingface.co/datasets/rasheq/scam-shield-sms/resolve/596ea9aab799041e8629e77b22e43909c008bc36/test.csv",
+    "sha256": "6cd0f4c8720e75f48ca3abbccd03237d33d9490665838c4dc8b6b81aafabd903"
+  },
+  "train.csv": {
+    "url": "https://huggingface.co/datasets/rasheq/scam-shield-sms/resolve/596ea9aab799041e8629e77b22e43909c008bc36/train.csv",
+    "sha256": "d4e2600013d8d42539c31329484891d4c598fb4c5c2e648bfa7a7402d9240250"
+  },
+  "val.csv": {
+    "url": "https://huggingface.co/datasets/rasheq/scam-shield-sms/resolve/596ea9aab799041e8629e77b22e43909c008bc36/val.csv",
+    "sha256": "87aa542c8bc1f487788c75821c18c2ca13c5751c5906e2891772d0d1b45c4af9"
+  },
+  "moz.csv": {
+    "url": "https://huggingface.co/datasets/MOZNLP/MOZ-Smishing/resolve/1092f9d9a545b29ae6be030ee9713b615fc2d987/test.csv",
+    "sha256": "814a11d9b05741c4b47eb0d0784b1fd12a2a076f83a714a9908bdda594986ab8"
+  },
+  "phi.zip": {
+    "url": "https://archive.ics.uci.edu/static/public/967/phiusiil+phishing+url+dataset.zip",
+    "sha256": "0a639fd03aea6308c5b1c10c92aa23c2ce1505447a9137271865cd0badc9a59a"
+  },
+  "naticus.zip": {
+    "url": "https://archive.ics.uci.edu/static/public/722/naticusdroid+android+permissions+dataset.zip",
+    "sha256": "8d1a47a3a307bf68c3b0a51d58e146eddef941b4e403aeafce03a61fe96cbc82"
+  }
+}

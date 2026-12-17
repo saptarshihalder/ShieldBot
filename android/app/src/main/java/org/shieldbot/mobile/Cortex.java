@@ -21,7 +21,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class Cortex {
-    private static final int FLAGS = Pattern.UNICODE_CHARACTER_CLASS;
+    static final int UNICODE = unicodeClasses();
+    private static final int FLAGS = UNICODE;
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+\\.[\\w.-]+", FLAGS);
     private static final Pattern URL = Pattern.compile("(?:https?://|www\\.)([^\\s/?#<>]+)[^\\s<>]*", FLAGS | Pattern.CASE_INSENSITIVE);
     private static final Pattern PHONE_MASK = Pattern.compile("(?<![\\w<])\\+?\\d(?:[ \\-()]?\\d){7,14}(?![\\w>])", FLAGS);
@@ -123,6 +124,15 @@ final class Cortex {
     Verdict app(Collection<String> permissions) {
         Head head = heads.get("app");
         return head == null ? null : head.evaluate(appTokens(permissions, head.vocabulary));
+    }
+
+    private static int unicodeClasses() {
+        try {
+            Pattern.compile("\\w", Pattern.UNICODE_CHARACTER_CLASS);
+            return Pattern.UNICODE_CHARACTER_CLASS;
+        } catch (IllegalArgumentException unsupported) {
+            return 0;
+        }
     }
 
     static int fnv(String text) {

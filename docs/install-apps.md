@@ -33,15 +33,15 @@ On first launch ShieldBot turns on real-time protection and asks for three thing
 
 - **All-files access**, so it can check new files in Downloads, Documents, Bluetooth and the WhatsApp, Telegram, Discord and Slack media folders as they arrive.
 - **Notifications**, so it can warn you about a threat or a risky app.
-- **Run unrestricted**, so Android does not pause protection to save battery. It uses no power while nothing is happening.
+- **Run unrestricted**, so Android does not pause protection to save battery. Idle monitoring and scan activity have different battery costs.
 
-Protection shows as a quiet status notification and restarts after a reboot. Confirmed threats are moved into a vault encrypted with a key held in the phone's secure hardware, and suspicious files raise an alert so you can quarantine or allow them. Files of any size are hashed in full, and app packages and archives are opened and checked inside.
+Protection shows as a quiet status notification and restarts after a reboot. Confirmed threats are moved into a vault encrypted with an Android Keystore key, and suspicious files raise an alert so you can quarantine or allow them. Files of any size are hashed in full, and app packages and archives are opened and checked inside.
 
-Every app you install or update is checked automatically, and **Apps** checks everything already installed. Flagged apps show why they were flagged and offer **Uninstall**.
+ShieldBot monitors visible package installation and update events, and **Apps** checks everything already installed. Flagged apps show why they were flagged and offer **Uninstall**.
 
 Share a link or a message from any app to ShieldBot, or paste it into **Ask**, to have it checked by the rules, the fast models and the Qwen3.5-0.8B model. When something is flagged, ShieldBot says in one sentence what the scam is after and what to do. The app has no internet permission.
 
-**Turn on message shield** under **Ask** lets ShieldBot read message notifications. Every incoming SMS, WhatsApp, Telegram, Signal and email notification is checked on the phone. A likely scam raises an alert that explains it. Message text is never stored; the journal keeps only the app name and the verdict. The AI model loads only when a message needs a closer look and is unloaded again after two minutes.
+**Turn on message shield** under **Ask** lets ShieldBot read message notifications. The service checks message text made available by supported apps through Android notifications. A likely scam raises an alert that explains it. The notification journal records the app name and verdict. The AI model loads only when a message needs a closer look and is unloaded again after two minutes.
 
 ## Browser extension
 
@@ -50,3 +50,13 @@ Unzip `ShieldBot-browser-extension.zip`. In Chrome, Edge or Brave, open the exte
 ## Verify downloads
 
 Compare each file with `SHA256SUMS` from the same release. [Releases](https://github.com/saptarshihalder/ShieldBot/releases/latest)
+
+## Release signing
+
+Both APK variants use the same application ID. An in-place upgrade from the 0.6.0 release requires its original signing key. The release workflow checks the certificate SHA-256 fingerprint of both tested APKs before uploading them to the draft.
+
+```text
+4aa7dfc60369d4b309bf584e5858686ad8e6f1c633856786e0eb880a0db4e47a
+```
+
+Maintainers configure the original keystore using the repository Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEYSTORE_PASSWORD`. If signing is unavailable, restore these secrets and rerun the failed Android and publication jobs for the existing release tag. The workflow publishes after verifying all six downloads and producing `SHA256SUMS`.

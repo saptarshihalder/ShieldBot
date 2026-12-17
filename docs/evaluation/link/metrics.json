@@ -1,0 +1,241 @@
+{
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "threads": 2,
+  "versions": {
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3"
+  },
+  "peak_rss_kib_linux": 1163000,
+  "bootstrap_replicates": 500,
+  "per_class": 100,
+  "cohorts": {
+    "PhiUSIIL": {
+      "positive": 100,
+      "negative": 100,
+      "calibration_negatives": 100,
+      "variants": {
+        "rules": {
+          "threshold": 10.000000000000002,
+          "pr_auc_trapezoid": 0.8083333333333336,
+          "roc_auc": {
+            "value": 0.7022499999999999,
+            "ci95": [
+              0.647455,
+              0.75883125
+            ]
+          },
+          "average_precision": {
+            "value": 0.68925,
+            "ci95": [
+              0.6234252384737679,
+              0.7545086206896553
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.07,
+            "ci95": [
+              0.01,
+              0.5175774999999999
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.07,
+            "ci95": [
+              0.03,
+              0.12
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.01,
+            "ci95": [
+              0.0,
+              0.03
+            ]
+          }
+        },
+        "classical": {
+          "threshold": 2.1418814000000004,
+          "pr_auc_trapezoid": 0.8925188074446618,
+          "roc_auc": {
+            "value": 0.8711,
+            "ci95": [
+              0.8258512500000001,
+              0.9137625
+            ]
+          },
+          "average_precision": {
+            "value": 0.8924485109163488,
+            "ci95": [
+              0.8540807865288447,
+              0.9280478933803507
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.53,
+            "ci95": [
+              0.39,
+              0.63
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.5,
+            "ci95": [
+              0.41,
+              0.59
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.01,
+            "ci95": [
+              0.0,
+              0.03
+            ]
+          }
+        },
+        "qwen": {
+          "threshold": 2.1220000000000003,
+          "pr_auc_trapezoid": 0.8328897253684275,
+          "roc_auc": {
+            "value": 0.7985500000000001,
+            "ci95": [
+              0.7468225,
+              0.8591525
+            ]
+          },
+          "average_precision": {
+            "value": 0.8337075555170322,
+            "ci95": [
+              0.7885113817280719,
+              0.8825931788709379
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.4,
+            "ci95": [
+              0.29,
+              0.5
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.39,
+            "ci95": [
+              0.3,
+              0.48
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.01,
+            "ci95": [
+              0.0,
+              0.03
+            ]
+          }
+        },
+        "fused": {
+          "threshold": 1.3454103542556128,
+          "pr_auc_trapezoid": 0.8968401028211432,
+          "roc_auc": {
+            "value": 0.8746999999999999,
+            "ci95": [
+              0.8317750000000002,
+              0.9191625
+            ]
+          },
+          "average_precision": {
+            "value": 0.8973141159570909,
+            "ci95": [
+              0.8610168741881536,
+              0.9316825866158358
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.56,
+            "ci95": [
+              0.37,
+              0.65
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.52,
+            "ci95": [
+              0.43,
+              0.61
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.01,
+            "ci95": [
+              0.0,
+              0.03
+            ]
+          }
+        },
+        "rules_and_fusion": {
+          "threshold": 0.7933782643034344,
+          "pr_auc_trapezoid": 0.8938383354889339,
+          "roc_auc": {
+            "value": 0.8714000000000001,
+            "ci95": [
+              0.8265849999999999,
+              0.9169050000000001
+            ]
+          },
+          "average_precision": {
+            "value": 0.8943264891678051,
+            "ci95": [
+              0.8560094390976074,
+              0.9307514389937508
+            ]
+          },
+          "tpr_at_exact_1pct_fpr": {
+            "value": 0.56,
+            "ci95": [
+              0.37,
+              0.65
+            ]
+          },
+          "calibrated_tpr": {
+            "value": 0.52,
+            "ci95": [
+              0.43,
+              0.61
+            ]
+          },
+          "calibrated_fpr": {
+            "value": 0.01,
+            "ci95": [
+              0.0,
+              0.03
+            ]
+          }
+        }
+      },
+      "latency_ms": {
+        "rules_ms": {
+          "p50": 0.5014764999913268,
+          "p95": 0.7632970000024385
+        },
+        "classical_ms": {
+          "p50": 0.10639850000160322,
+          "p95": 0.18853799999405393
+        },
+        "qwen_ms": {
+          "p50": 254.2811109999974,
+          "p95": 287.34387060001154
+        },
+        "all_ms": {
+          "p50": 254.85094149999554,
+          "p95": 288.1281258500053
+        },
+        "cpu_ms": {
+          "p50": 509.74818950000156,
+          "p95": 576.1991949500157
+        }
+      }
+    }
+  }
+}

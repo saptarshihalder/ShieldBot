@@ -53,7 +53,7 @@ final class Tokenizer {
         }
         byte[] pattern = new byte[in.readUnsignedShort()];
         in.readFully(pattern);
-        split = Pattern.compile(new String(pattern, StandardCharsets.UTF_8), Pattern.UNICODE_CHARACTER_CLASS | Pattern.UNICODE_CASE);
+        split = Pattern.compile(new String(pattern, StandardCharsets.UTF_8), Cortex.UNICODE | Pattern.UNICODE_CASE);
         for (int i = 0; i < 256 && i < size; i++) {
             if (pieces[i].length == 1) byteToken[pieces[i][0] & 0xFF] = i;
         }
