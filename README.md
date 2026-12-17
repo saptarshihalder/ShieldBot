@@ -8,6 +8,8 @@ ShieldBot is an on-device endpoint security project for Windows, Linux and Andro
 
 ## Implemented features and compatibility
 
+This table describes the **0.8.0 source tree**. Match the tag and asset list on the downloads page to the version you install. The earlier 0.6.0 release contains the desktop launchers and one Android APK.
+
 | Platform | Install | Coverage |
 |---|---|---|
 | Windows x64 | `ShieldBot.exe` | Local drive scans, folder monitoring, process checks, quarantine and restore. The executable is unsigned. |
