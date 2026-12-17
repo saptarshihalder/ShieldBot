@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["**"]
-    tags: ["v*"]
+    tags: ["offline-v*"]
     paths:
       - ".gitattributes"
       - "definition-feed/**"
@@ -62,15 +62,16 @@ jobs:
             ./runtime/llama-completion.exe -m model.gguf --offline --no-conversation --no-warmup -ngl 0 -t 2 -n 8 -p 'A file scan' > output.txt
             test -s output.txt
           fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/offline-v')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: shieldbot-${{ matrix.platform }}-x64
           path: shieldbot-${{ matrix.platform }}-x64.zip
           compression-level: 0
-          retention-days: 5
+          retention-days: 1
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/offline-v')
     needs: kit
     runs-on: ubuntu-24.04
     permissions:

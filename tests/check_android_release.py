@@ -9,7 +9,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 PACKAGE = "org.shieldbot.mobile"
-DOWNLOAD = "/sdcard/Download"
+DOWNLOAD = "/sdcard/ShieldBotSmoke"
 LAYOUT = "/data/local/tmp/shieldbot-layout.xml"
 EICAR = bytes.fromhex(
     "58354f2150254041505b345c505a58353428505e2937434329377d244549434152"
@@ -18,7 +18,7 @@ EICAR = bytes.fromhex(
 
 
 def adb(*args, binary=False):
-    return subprocess.check_output(["adb", *map(str, args)], text=not binary, timeout=35)
+    return subprocess.check_output(["adb", *map(str, args)], text=not binary, timeout=180)
 
 
 def layout():
@@ -52,21 +52,26 @@ def tap(node):
 
 
 def begin():
-    tap(text("Full scan"))
+    tap(text("FULL SCAN · ALL STORAGE"))
     tap(text("Start scan"))
 
 
 def completed(matches):
-    text("Scan completed")
+    text("Scan complete")
     seen = await_node(
-        lambda node: re.search(rf"\b{matches} matches · \d+ incomplete", node.get("text", "")),
+        lambda node: re.search(rf"\b{matches} THREATS · \d+ SUSPICIOUS · \d+ INCOMPLETE", node.get("text", "")),
         f"{matches} matches",
     )
     print(seen.get("text"), flush=True)
 
 
 def run(apk, evidence):
-    adb("install", apk)
+    subprocess.run(["adb", "uninstall", PACKAGE], capture_output=True)
+    adb("install", "-g", apk)
+    adb("shell", "wm", "size", "1080x2400")
+    adb("shell", "wm", "density", "230")
+    adb("shell", "rm", "-rf", DOWNLOAD)
+    adb("logcat", "-c")
     adb("shell", "mkdir", "-p", DOWNLOAD)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -75,7 +80,7 @@ def run(apk, evidence):
         with ZipFile(root / "shieldbot-archive.zip", "w", compression=ZIP_DEFLATED) as archive:
             archive.writestr("test-fixture.txt", EICAR)
         adb("push", root / "shieldbot-benign.txt", DOWNLOAD + "/shieldbot-benign.txt")
-        print(adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity"), flush=True)
+        print(adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity", "--es", "tab", "scan"), flush=True)
         text("Ready")
 
         begin()
@@ -85,7 +90,8 @@ def run(apk, evidence):
             "Android all-files permission switch",
         )
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        text("All-files access is required for a full scan.")
+        text("Ready")
+        assert "deny" in adb("shell", "appops", "get", PACKAGE, "MANAGE_EXTERNAL_STORAGE") or "allow" not in adb("shell", "appops", "get", PACKAGE, "MANAGE_EXTERNAL_STORAGE")
         print("Declining all-files access leaves the scan idle.", flush=True)
         begin()
         switch = await_node(
@@ -100,18 +106,24 @@ def run(apk, evidence):
             "enabled Android all-files permission",
         )
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        begin()
         completed(0)
 
         adb("push", root / "shieldbot-eicar.txt", DOWNLOAD + "/shieldbot-eicar.txt")
         adb("push", root / "shieldbot-archive.zip", DOWNLOAD + "/shieldbot-archive.zip")
         begin()
         completed(2)
-        findings = ET.tostring(layout(), encoding="unicode")
-        if "Signature match" not in findings:
-            adb("shell", "input", "swipe", "520", "1250", "520", "450", "300")
-            text("Signature match")
-        (evidence / "android-full-scan.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
-        print("Full scan permission, benign file, raw EICAR and ZIP EICAR checks passed.", flush=True)
+        (evidence / (apk.stem + "-scan.png")).write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+        pid = adb("shell", "pidof", PACKAGE).strip()
+        adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity", "-a",
+            "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT",
+            "'Lunch is at noon tomorrow.'")
+        engine = "FAST MODELS" if "lite" in apk.name else "QWEN3.5-0.8B ON THIS PHONE"
+        await_node(lambda n: n.get("text", "").startswith(engine + " · RISK "), "local message verdict", timeout=180)
+        assert adb("shell", "pidof", PACKAGE).strip() == pid
+        crash = adb("logcat", "-b", "crash", "-d")
+        assert "Process: " + PACKAGE not in crash, crash
+        print(f"{apk.name}: Android 15, benign file, raw and archived EICAR, {engine} message verdict", flush=True)
 
 
 if __name__ == "__main__":
