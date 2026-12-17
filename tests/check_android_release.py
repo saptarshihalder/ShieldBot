@@ -32,7 +32,12 @@ def await_node(predicate, description, timeout=45):
     while time.monotonic() < deadline:
         try:
             latest = layout()
-            for node in latest.iter("node"):
+            nodes = list(latest.iter("node"))
+            if any(n.get("text") == "Pixel Launcher isn't responding" for n in nodes):
+                close = next(n for n in nodes if n.get("text") == "Close app" and n.get("package") == "android")
+                tap(close)
+                continue
+            for node in nodes:
                 if predicate(node):
                     return node
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError):
@@ -68,8 +73,6 @@ def completed(matches):
 def run(apk, evidence):
     subprocess.run(["adb", "uninstall", PACKAGE], capture_output=True)
     adb("install", "-g", apk)
-    adb("shell", "wm", "size", "1080x2400")
-    adb("shell", "wm", "density", "230")
     adb("shell", "rm", "-rf", DOWNLOAD)
     adb("logcat", "-c")
     adb("shell", "mkdir", "-p", DOWNLOAD)
@@ -91,7 +94,7 @@ def run(apk, evidence):
         )
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         text("Ready")
-        assert "deny" in adb("shell", "appops", "get", PACKAGE, "MANAGE_EXTERNAL_STORAGE") or "allow" not in adb("shell", "appops", "get", PACKAGE, "MANAGE_EXTERNAL_STORAGE")
+        assert "allow" not in adb("shell", "appops", "get", PACKAGE, "MANAGE_EXTERNAL_STORAGE")
         print("Declining all-files access leaves the scan idle.", flush=True)
         begin()
         switch = await_node(

@@ -61,11 +61,6 @@ jobs:
             "$tools/aapt" dump badging "$1"
           }
           build ShieldBot-Android-lite.apk
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            test -n "$KEYSTORE"
-            cert=$("$tools/apksigner" verify --print-certs ShieldBot-Android-lite.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-            test "$cert" = 4aa7dfc60369d4b309bf584e5858686ad8e6f1c633856786e0eb880a0db4e47a
-          fi
           if unzip -l ShieldBot-Android-lite.apk | grep 'assets/models/' > /dev/null; then
             echo "The lite APK must not contain the model" >&2
             exit 1
@@ -73,6 +68,8 @@ jobs:
           export SHIELDBOT_MODEL_PACK="$SHIELDBOT_PACK_DIR"
           build ShieldBot-Android.apk
           unzip -v ShieldBot-Android.apk | grep 'assets/models/qwen3.5-0.8b/onnx/analyst_q4.onnx' | grep Stored
+          "$tools/apksigner" verify --print-certs ShieldBot-Android.apk > "$RUNNER_TEMP/signature.txt"
+          "$tools/apksigner" verify --print-certs ShieldBot-Android-lite.apk > "$RUNNER_TEMP/lite-signature.txt"
           rm -f "$RUNNER_TEMP/release.jks"
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -123,6 +120,12 @@ jobs:
           done
           test "$ready" = true
           adb shell input keyevent 82
+          adb shell wm size 900x1800
+          adb shell wm density 220
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell cmd activity wait-for-broadcast-idle
           mkdir evidence
           for apk in ShieldBot-Android-lite.apk ShieldBot-Android.apk; do
             python tests/check_android_release.py "$apk" evidence
@@ -143,4 +146,12 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" ShieldBot-AI-Model.zip ShieldBot-Android.apk ShieldBot-Android-lite.apk --clobber
+        run: |
+          gh release upload "$GITHUB_REF_NAME" ShieldBot-AI-Model.zip --clobber
+          for certificate in signature lite-signature; do
+            if ! grep -Fxq 'Signer #1 certificate SHA-256 digest: 4aa7dfc60369d4b309bf584e5858686ad8e6f1c633856786e0eb880a0db4e47a' "$RUNNER_TEMP/$certificate.txt"; then
+              echo "::error::Restore the original Android release keystore in Actions secrets to sign compatible updates."
+              exit 1
+            fi
+          done
+          gh release upload "$GITHUB_REF_NAME" ShieldBot-Android.apk ShieldBot-Android-lite.apk --clobber
