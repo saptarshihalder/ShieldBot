@@ -128,7 +128,7 @@ final class AppRisk {
             String detail = pattern.isEmpty() ? "" : " (" + String.join(", ", pattern.subList(0, Math.min(2, pattern.size()))) + ")";
             if (verdict.level == 2) add(report, 25, "Its permissions match known Android malware" + detail);
             else add(report, 10, "Its permissions resemble some Android malware" + detail);
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         }
     }
 
