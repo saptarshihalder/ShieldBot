@@ -1,10 +1,10 @@
 # ShieldBot
 
-ShieldBot checks files, links, messages and Android apps on the device. In this Linux demo, both files are on an approved list, but only `notes.txt` reaches the release folder. A signature match holds back the harmless EICAR test file.
+ShieldBot checks files, links, messages and Android apps on the device. In this Linux desktop recording, ShieldBot reports zero detections for `notes.txt` and identifies the harmless EICAR antivirus test file. The recording ends with the test file in Quarantine.
 
-![ShieldBot's watched folder releases notes.txt and holds eicar-test.txt](docs/media/realtime-detection-demo.gif)
+![ShieldBot desktop walkthrough showing a scan of notes.txt with zero detections, an EICAR signature match, and the test file in Quarantine](docs/media/desktop-scan.gif)
 
-[Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Install and verify](docs/install-apps.md) · [Demo video](docs/media/realtime-detection-demo.mp4?raw=true) · [Evaluation](docs/evaluation.md) · [CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
+[Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Install and verify](docs/install-apps.md) · [Watch the demo (MP4)](docs/media/desktop-scan.mp4?raw=true) · [Evaluation](docs/evaluation.md) · [CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
 
 ## Try it from source
 
