@@ -297,12 +297,14 @@ public final class GuardService extends Service {
     private void auditAll() {
         if (apps == null) return;
         int risky = 0;
+        int deep = 0;
         List<String> names = apps.userPackages();
         for (String name : names) {
             AppRisk.Report report = report(name);
             if (report != null && report.level() > 0) risky++;
+            if (report != null && report.usedQwen) deep++;
         }
-        prefs.edit().putLong("full_audit", System.currentTimeMillis()).putInt("apps_total", names.size()).putInt("apps_risky", risky).apply();
+        prefs.edit().putLong("full_audit", System.currentTimeMillis()).putInt("apps_total", names.size()).putInt("apps_risky", risky).putInt("apps_deep", deep).apply();
         journal.record("apps_audited", "apps", names.size(), "flagged", risky);
     }
 

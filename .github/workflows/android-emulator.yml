@@ -118,6 +118,23 @@ jobs:
             exit 1
           fi
           unzip -v ShieldBot-Android.apk | grep 'assets/models/qwen3.5-0.8b/onnx/analyst_q4.onnx' | grep Stored
+      - name: Build an inert permission-audit fixture
+        run: |
+          sdk="$RUNNER_TEMP/android-sdk"
+          tools="$sdk/build-tools/35.0.0"
+          fixture="$RUNNER_TEMP/app-audit"
+          mkdir -p "$fixture"
+          cat > "$fixture/AndroidManifest.xml" <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.shieldbot.auditfixture">
+            <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+            <uses-permission android:name="android.permission.CAMERA"/>
+            <application android:hasCode="false" android:label="Permission audit fixture"/>
+          </manifest>
+          XML
+          "$tools/aapt" package -M "$fixture/AndroidManifest.xml" -I "$sdk/platforms/android-35/android.jar" -F "$fixture/unsigned.apk"
+          keytool -genkeypair -keystore "$fixture/test.jks" -alias fixture -keyalg RSA -keysize 2048 -validity 2 \
+            -storepass fixture-only -keypass fixture-only -dname "CN=Disposable audit fixture"
+          "$tools/apksigner" sign --ks "$fixture/test.jks" --ks-pass pass:fixture-only --out "$fixture/test.apk" "$fixture/unsigned.apk"
       - name: Install emulator and Android 15
         run: |
           export ANDROID_HOME="$RUNNER_TEMP/shieldbot-android"
@@ -170,6 +187,7 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb shell cmd activity wait-for-broadcast-idle
+          adb install "$RUNNER_TEMP/app-audit/test.apk"
           mkdir evidence
           for apk in ShieldBot-Android-lite.apk ShieldBot-Android.apk; do
             python tests/check_android_release.py "$apk" evidence

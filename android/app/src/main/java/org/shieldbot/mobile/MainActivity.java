@@ -747,6 +747,8 @@ public final class MainActivity extends Activity {
         TextView facts = mono(prefs.getInt("apps_total", 0) + " APPS · LAST FULL CHECK " + (audited == 0 ? "NEVER" :
             DateUtils.getRelativeTimeSpanString(audited).toString().toUpperCase(Locale.ROOT)), 10, MUTED, false);
         panel.addView(facts);
+        if (prefs.contains("apps_deep")) panel.addView(sans("Apps checked with Qwen on the last audit: "
+            + prefs.getInt("apps_deep", 0), 14, MUTED));
         TextView check = button("CHECK ALL APPS NOW", "red", null);
         check.setOnClickListener(view -> {
             check.setText("CHECKING…");
@@ -755,15 +757,17 @@ public final class MainActivity extends Activity {
                     AppRisk risk = new AppRisk(this, Definitions.get(this));
                     List<String> names = risk.userPackages();
                     int flagged = 0;
+                    int deep = 0;
                     for (String name : names) {
                         try {
                             AppRisk.Report report = risk.audit(name);
                             GuardService.store(this, report);
                             if (report.level() > 0) flagged++;
+                            if (report.usedQwen) deep++;
                         } catch (PackageManager.NameNotFoundException ignored) {
                         }
                     }
-                    prefs.edit().putLong("full_audit", System.currentTimeMillis()).putInt("apps_total", names.size()).putInt("apps_risky", flagged).apply();
+                    prefs.edit().putLong("full_audit", System.currentTimeMillis()).putInt("apps_total", names.size()).putInt("apps_risky", flagged).putInt("apps_deep", deep).apply();
                     Journal.get(this).record("apps_audited", "apps", names.size(), "flagged", flagged);
                 } catch (Exception error) {
                     toast(error.getMessage());

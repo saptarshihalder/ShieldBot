@@ -44,6 +44,7 @@ final class AppRisk {
         String signature;
         String version;
         boolean trusted;
+        boolean usedQwen;
         int score;
         long updated;
         final List<String> reasons = new ArrayList<>();
@@ -122,12 +123,13 @@ final class AppRisk {
     private void model(Report report, PackageInfo info) {
         try {
             List<String> requested = info.requestedPermissions == null ? new ArrayList<>() : Arrays.asList(info.requestedPermissions);
-            Cortex.Verdict verdict = Brain.cortex(context).app(requested);
-            if (verdict == null || verdict.level == 0) return;
-            List<String> pattern = Cortex.readable(verdict.evidence);
+            Brain.Judgement verdict = Brain.app(context, requested);
+            report.usedQwen = verdict.deep;
+            if (verdict.level == 0) return;
+            List<String> pattern = verdict.reasons;
             String detail = pattern.isEmpty() ? "" : " (" + String.join(", ", pattern.subList(0, Math.min(2, pattern.size()))) + ")";
-            if (verdict.level == 2) add(report, 25, "Its permissions match known Android malware" + detail);
-            else add(report, 10, "Its permissions resemble some Android malware" + detail);
+            String source = verdict.deep ? "Cortex + Qwen" : "Cortex";
+            add(report, verdict.level == 2 ? 25 : 10, source + " flagged the requested permission pattern" + detail);
         } catch (Exception | LinkageError ignored) {
         }
     }
