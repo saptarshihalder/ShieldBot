@@ -118,13 +118,26 @@ function describe(entry) {
   return entry.path || entry.reason || "";
 }
 
-function feedRow(entry, full) {
-  const [title, tone] = ACTIONS[entry.action] || [String(entry.action || "event").replaceAll("_", " ").toUpperCase(), ""];
+function resultRow() {
   const row = el("li", "clickable");
+  row.tabIndex = 0;
+  row.setAttribute("role", "button");
+  row.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      row.click();
+    }
+  });
+  return row;
+}
+
+function feedRow(entry) {
+  const [title, tone] = ACTIONS[entry.action] || [String(entry.action || "event").replaceAll("_", " ").toUpperCase(), ""];
+  const row = resultRow();
   const what = el("span", "what");
   what.append(el("b", null, title), el("span", null, describe(entry)));
   const stamp = new Date(entry.time * 1000);
-  const time = el("time", null, full ? day.format(stamp) : clock.format(stamp));
+  const time = el("time", null, day.format(stamp));
   time.dateTime = stamp.toISOString();
   row.append(el("i", "led " + tone), what, time);
   row.addEventListener("click", () => detail(title, entry.path || "", entry, []));
@@ -148,35 +161,92 @@ function detail(title, path, data, actions) {
   byId("detail").showModal();
 }
 
+function updateTheme() {
+  const hour = new Date().getHours();
+  const night = hour < 7 || hour >= 19;
+  document.documentElement.dataset.theme = night ? "night" : "day";
+  document.querySelector('meta[name="theme-color"]').content = night ? "#101e24" : "#f9faf7";
+}
+
+function scanSummary(event) {
+  const files = event.files === 1 ? "file" : "files";
+  const matches = event.matches === 1 ? "detection" : "detections";
+  return `${number.format(event.files)} ${files} · ${event.matches} ${matches} · ${event.incomplete} incomplete`;
+}
+
+function renderToday() {
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const scans = state.events.filter(e => ["summary", "match", "cancelled", "error", "review"].includes(e.type));
+  const entries = [...scans, ...(state.journal || [])]
+    .filter(e => e.time >= midnight.getTime() / 1000)
+    .sort((a, b) => b.time - a.time).slice(0, 3);
+  const key = JSON.stringify(entries.map(e => [e.time, e.type || e.action]));
+  if (lastFeed === key) return;
+  lastFeed = key;
+  const rows = entries.map(e => {
+    const row = el("li");
+    const date = new Date(e.time * 1000);
+    const time = el("time", null, date.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}));
+    time.dateTime = date.toISOString();
+    const name = (e.path || "").split(/[\\/]/).pop();
+    let description;
+    if (e.type === "summary") description = [name, scanSummary(e)].filter(Boolean).join(" · ");
+    else if (e.type === "match") description = "Signature match in " + name;
+    else if (e.type === "review") description = "Review requested for " + name;
+    else {
+      const label = (SCAN_EVENTS[e.type] || ACTIONS[e.action]?.[0] || e.action || "Activity").replaceAll("_", " ").toLowerCase();
+      description = label[0].toUpperCase() + label.slice(1) + (name ? " · " + name : "");
+    }
+    row.append(time, el("span", null, description));
+    return row;
+  });
+  byId("feed").replaceChildren(...(rows.length ? rows : [el("li", null, "No activity recorded today.")]));
+}
+
 function renderShield(guard) {
   const settings = guard?.settings || {};
   const healthy = Boolean(guard?.protected);
-  const recent = (state.journal || []).find((e) => ["quarantine", "process_blocked", "ransomware_blocked"].includes(e.action)
-    && Date.now() / 1000 - e.time < 300);
-  const title = byId("hero-title");
-  if (!guard) {
-    text("hero-line-1", "SCANNER");
-    text("hero-line-2", "ONLY.");
-    text("hero-lead", "This window runs on-demand scans only. Start ShieldBot normally to enable background monitoring.");
-  } else if (recent) {
-    text("hero-line-1", "SECURITY");
-    text("hero-line-2", "EVENT.");
-    text("hero-lead", (ACTIONS[recent.action] || ["Security event"])[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) + ": " + describe(recent));
-  } else if (healthy) {
-    text("hero-line-1", "MONITOR");
-    text("hero-line-2", "ACTIVE.");
-    text("hero-lead", "ShieldBot watches selected folders. Files can open before a check finishes. Recovery depends on available versions, so keep separate backups.");
+  const recent = (state.journal || []).find(e => ACTIONS[e.action]?.[1] === "red" && Date.now() / 1000 - e.time < 300);
+  const counts = state.counts;
+  let headline, description, status, tone;
+  if (recent || counts.matches || counts.reviews) {
+    headline = "Take a look.";
+    description = recent ? "A security event was recorded. Open History to see what happened." : "A file was flagged in this session. Open the scan results to review it.";
+    status = "Needs attention";
+    tone = "bad";
+  } else if (state.jobs.scan) {
+    headline = "Checking now.";
+    description = "Your scan is running. You can follow its progress in Scan files.";
+    status = "Scan in progress";
+    tone = "ok";
+  } else if (!guard) {
+    headline = "Ready to check.";
+    description = "Choose a file or folder to scan. Background monitoring is off in this session.";
+    status = "On-demand scanner";
+    tone = "warn";
+  } else if (!healthy) {
+    headline = "Check your shields.";
+    description = guard.state?.realtime_error || "Monitoring is reduced. Open Settings to review your protection.";
+    status = "Reduced protection";
+    tone = "warn";
+  } else if (counts.incomplete || state.events.some(e => ["error", "coverage_gap", "definition_load_error", "cancelled"].includes(e.type))) {
+    headline = "Check the results.";
+    description = "A check did not finish or had a coverage gap. Open Scan files for details.";
+    status = "Partial coverage";
+    tone = "warn";
   } else {
-    text("hero-line-1", "PROTECTION");
-    text("hero-line-2", "REDUCED.");
-    text("hero-lead", guard.state?.realtime_error || "One or more shields are switched off. Turn them back on in Settings.");
+    headline = "All quiet.";
+    description = "ShieldBot is watching your selected folders. You can run a quick check now or take a closer look at one file.";
+    status = "Monitoring";
+    tone = "ok";
   }
-  title.classList.toggle("ok", healthy && !recent);
-  const live = byId("live");
-  live.className = "live " + (!guard ? "warn" : recent ? "bad" : healthy ? "ok" : "warn");
-  text("live-text", !guard ? "SCANNER" : recent ? "THREAT" : healthy ? "MONITORING" : "REDUCED");
-  text("platform-code", state.platform === "win32" ? "WIN" : "LNX");
-  text("uptime", guard ? "UPTIME " + ago(guard.uptime) : "NO GUARD");
+  text("hero-title", headline);
+  text("hero-lead", description);
+  text("live-text", status);
+  byId("live").className = "live " + tone;
+  text("quick-check", state.events.some(e => e.type === "summary") ? "Check again" : "Quick check");
+  byId("quick-check").title = "Check " + state.default_path;
   const counters = guard?.counters || {};
   text("t-scanned", number.format((counters.scanned || 0) + (state.counts.files || 0)));
   const stopped = (counters.quarantined || 0) + (counters.blocked || 0);
@@ -189,7 +259,6 @@ function renderShield(guard) {
   text("t-backup-sub", guard ? (guard.backup.bytes / 1048576).toFixed(1) + " MB VERSIONED" : "LOCAL VERSIONS");
   const layers = LAYERS.map(([key, label]) => [label, key === "selfguard" ? Boolean(guard) : Boolean(settings[key])]);
   const active = layers.filter(([, on]) => on).length;
-  text("layer-count", active);
   if (state.ai) text("ai-pill", state.ai.installed ? "QWEN3.5-0.8B · READY" : "FAST MODELS · AI PACK NOT INSTALLED");
   text("layers-summary", `${active}/${layers.length} ACTIVE`);
   const glyphs = byId("glyphs");
@@ -201,24 +270,13 @@ function renderShield(guard) {
   const legend = layers.map(([label, on]) => `${on ? "■" : "□"} ${label}`).join("   ");
   text("glyph-legend", legend);
   text("engine-mode", guard?.process_gate?.active ? "PROGRAM GATE ARMED" : "LOCAL ENGINE");
-  const feed = (state.journal || []).slice(0, 8);
-  const key = feed.map((e) => e.seq ?? e.time).join(",");
-  if (key !== lastFeed) {
-    lastFeed = key;
-    byId("feed").replaceChildren(...(feed.length ? feed.map((e) => feedRow(e, false)) :
-      [empty("ALL QUIET", "Detections, blocks and updates will appear here as they happen.")]));
-    const chips = feed.slice(0, 6).map((e) => {
-      const chip = el("span", "chip");
-      chip.append(el("i", "led " + ((ACTIONS[e.action] || [])[1] || "")), el("b", null, (ACTIONS[e.action] || [e.action])[0]),
-        el("time", null, ago(Date.now() / 1000 - e.time) + " AGO"));
-      return chip;
-    });
-    byId("ticker").replaceChildren(...chips);
-  }
+  renderToday();
   const watching = guard?.state?.watching || [];
-  const items = watching.map((folder) => el("li", null, shortPath(folder)));
-  if (byId("watching").children.length !== items.length) byId("watching").replaceChildren(...items);
-  text("scope-state", state.jobs.scan ? "SCANNING" : guard?.state?.sweep === "running" ? "SWEEPING" : guard ? "WATCHING" : "IDLE");
+  const list = byId("watching");
+  if (list.dataset.folders !== JSON.stringify(watching)) {
+    list.dataset.folders = JSON.stringify(watching);
+    list.replaceChildren(...watching.map(folder => el("li", null, shortPath(folder))));
+  }
   const count = guard?.quarantine || 0;
   text("nav-quarantine", count);
   byId("nav-quarantine").hidden = !count;
@@ -240,7 +298,7 @@ function renderScan() {
   text("s-matches", number.format(counts.matches || 0));
   text("s-reviews", number.format(counts.reviews || 0));
   text("s-incomplete", number.format(counts.incomplete || 0));
-  const important = new Set(["match", "review", "error", "coverage_gap", "definition_load_error", "summary"]);
+  const important = new Set(["match", "review", "incomplete", "cancelled", "error", "coverage_gap", "definition_load_error", "summary"]);
   const events = state.events.filter((e) => resultFilter === "all" || important.has(e.type)).slice(0, 150);
   const key = resultFilter + events.map((e) => e.id).join(",");
   if (key === lastResults) return;
@@ -250,10 +308,10 @@ function renderScan() {
     return;
   }
   byId("results").replaceChildren(...events.map((event) => {
-    const row = el("li", "clickable");
+    const row = resultRow();
     const what = el("span", "what");
     let summary = event.members?.length ? [event.path, ...event.members].join(" › ") : event.path || event.root || event.reason || "";
-    if (event.type === "summary") summary = `${number.format(event.files)} files · ${event.matches} detections · ${event.incomplete} incomplete`;
+    if (event.type === "summary") summary = scanSummary(event);
     if (event.type === "review" && event.indicators) summary = shortPath(event.path) + " · " + event.indicators.slice(0, 3).join(", ");
     what.append(el("b", null, SCAN_EVENTS[event.type] || event.type), el("span", null, summary));
     const tone = event.type === "match" ? "red" : event.type === "review" ? "amber" : event.type === "summary" ? "on" : "";
@@ -363,6 +421,16 @@ function explain(verdict) {
 }
 
 async function renderJournal() {
+  const scans = (state?.events || []).filter(e => ["summary", "error", "cancelled"].includes(e.type) && e.job === "scan");
+  byId("scan-history").replaceChildren(...(scans.length ? scans.map(e => {
+    const row = el("li");
+    const what = el("span", "what");
+    what.append(el("b", null, e.type === "summary" ? scanSummary(e) : SCAN_EVENTS[e.type]), el("span", null, e.path));
+    row.append(el("i", "led"), what, el("time", null, day.format(new Date(e.time * 1000))));
+    return row;
+  }) : [empty("No scans yet", "Completed checks will appear here.")]));
+  byId("export").disabled = !state?.guard;
+  byId("integrity").hidden = !state?.guard;
   if (!state?.guard) {
     byId("journal").replaceChildren(empty("UNAVAILABLE", "The journal needs real-time protection running."));
     return;
@@ -372,7 +440,7 @@ async function renderJournal() {
   badge.className = "pill mono " + (integrity.valid ? "ok" : "bad");
   badge.replaceChildren(el("i", "led " + (integrity.valid ? "on" : "red")),
     document.createTextNode(integrity.valid ? `CHAIN VERIFIED · ${number.format(integrity.entries)} ENTRIES` : `CHAIN BROKEN AT #${integrity.broken_at}`));
-  byId("journal").replaceChildren(...(entries.length ? entries.map((e) => feedRow(e, true)) : [empty("EMPTY", "Nothing has been recorded yet.")]));
+  byId("journal").replaceChildren(...(entries.length ? entries.map((e) => feedRow(e)) : [empty("EMPTY", "Nothing has been recorded yet.")]));
   byId("export").onclick = () => {
     const blob = new Blob([entries.slice().reverse().map((e) => JSON.stringify(e)).join("\n") + "\n"], { type: "application/x-ndjson" });
     const link = el("a");
@@ -457,29 +525,46 @@ async function saveFolders(folders) {
   }
 }
 
+function loadView() {
+  if (!state) return;
+  if (view === "quarantine") renderQuarantine().catch(error => notice(error.message));
+  if (view === "activity") renderJournal().catch(error => notice(error.message));
+}
+
 function route() {
   const wanted = location.hash.slice(1);
   view = ["shield", "scan", "quarantine", "activity", "web", "settings"].includes(wanted) ? wanted : "shield";
+  document.body.dataset.view = view;
+  byId("tools-menu").open = false;
   document.querySelectorAll(".view").forEach((section) => { section.hidden = section.id !== "view-" + view; });
-  document.querySelectorAll("[data-view]").forEach((link) => {
+  document.querySelectorAll("a[data-view]").forEach((link) => {
     if (link.dataset.view === view) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  if (view === "quarantine") renderQuarantine().catch((error) => notice(error.message));
-  if (view === "activity") renderJournal().catch((error) => notice(error.message));
+  loadView();
   window.scrollTo({ top: 0 });
 }
 
 async function refresh() {
   try {
+    const previous = state;
     state = await api("state");
-    byId("notice").dataset.offline = "";
+    if (byId("notice").dataset.offline) {
+      notice("");
+      delete byId("notice").dataset.offline;
+    }
     renderShield(state.guard);
     renderScan();
     renderSettings();
+    const journalChanged = previous?.journal?.[0]?.seq !== state.journal?.[0]?.seq;
+    const scanChanged = previous?.events[0]?.id !== state.events[0]?.id;
+    if (!previous || journalChanged || (view === "activity" && scanChanged)) loadView();
   } catch (error) {
     byId("live").className = "live bad";
-    text("live-text", "OFFLINE");
+    text("live-text", "Disconnected");
+    text("hero-title", "Connection lost.");
+    text("hero-lead", "Live protection status is unavailable while the dashboard reconnects.");
+    byId("notice").dataset.offline = "true";
     notice(session ? "Reconnecting to ShieldBot…" : error.message);
   }
 }
@@ -606,48 +691,22 @@ byId("quit").addEventListener("click", () => {
   }
 });
 
-function drawScope(time) {
-  const canvas = byId("scope");
-  const { width, height } = canvas.getBoundingClientRect();
-  if (width && height && !byId("view-shield").hidden) {
-    const ratio = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(width * ratio)) {
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-    }
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    const cx = width / 2;
-    const cy = height / 2;
-    const radius = Math.min(width, height) * 0.44;
-    const sweep = (time / 2600) % 1 * Math.PI * 2;
-    const alert = byId("live").classList.contains("bad");
-    for (let ring = 1; ring <= 7; ring++) {
-      const r = radius * ring / 7;
-      const count = Math.round(r / 5);
-      for (let i = 0; i < count; i++) {
-        const angle = i / count * Math.PI * 2;
-        let delta = (sweep - angle) % (Math.PI * 2);
-        if (delta < 0) delta += Math.PI * 2;
-        const glow = Math.max(0, 1 - delta / 1.6);
-        ctx.fillStyle = glow > 0.02 ? (alert ? `rgba(255,45,45,${0.2 + glow * 0.8})` : `rgba(255,255,255,${0.15 + glow * 0.85})`) : "#1e1e1e";
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r, ring === 7 ? 1.6 : 1.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.fillStyle = alert ? "#ff2d2d" : "#fff";
-    ctx.beginPath();
-    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-    ctx.fill();
+document.addEventListener("click", event => {
+  if (!byId("tools-menu").contains(event.target) || event.target.closest(".tool-links a")) byId("tools-menu").open = false;
+});
+document.addEventListener("keydown", event => {
+  const menu = byId("tools-menu");
+  if (event.key === "Escape" && menu.open) {
+    menu.open = false;
+    menu.querySelector("summary").focus();
   }
-  requestAnimationFrame(drawScope);
-}
-
+});
+updateTheme();
+setInterval(updateTheme, 30000);
+document.addEventListener("visibilitychange", updateTheme);
 window.addEventListener("hashchange", route);
 route();
-requestAnimationFrame(drawScope);
+
 (async function poll() {
   await refresh();
   if (view === "settings") updateAutostart();

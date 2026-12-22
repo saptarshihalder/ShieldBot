@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f8faf7">
   <title>ShieldBot</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
@@ -13,76 +13,74 @@
 <body>
   <div class="progress-line" id="progress-line" hidden></div>
   <header class="topbar">
-    <a class="brand" href="#shield" aria-label="ShieldBot home">
-      <img src="/icon.svg" alt="" width="40" height="40">
-      <span class="brand-text">
-        <strong class="dot-font">SHIELDBOT<i>.</i></strong>
-        <small>REALTIME MONITOR<br>// LOCAL ENGINE</small>
-      </span>
-    </a>
+    <a class="brand" href="#shield"><img src="/icon.svg" alt="" width="26" height="30">ShieldBot</a>
     <nav class="nav" aria-label="Sections">
-      <a href="#shield" data-view="shield"><span>01</span> SHIELD</a>
-      <a href="#scan" data-view="scan"><span>02</span> SCAN</a>
-      <a href="#quarantine" data-view="quarantine"><span>03</span> QUARANTINE <b class="count" id="nav-quarantine" hidden></b></a>
-      <a href="#activity" data-view="activity"><span>04</span> ACTIVITY</a>
-      <a href="#web" data-view="web"><span>05</span> WEB</a>
-      <a href="#settings" data-view="settings"><span>06</span> SETTINGS</a>
+      <a href="#shield" data-view="shield">Home</a>
+      <a href="#activity" data-view="activity">History</a>
+      <a href="#settings" data-view="settings">Settings</a>
+      <details id="tools-menu"><summary>Tools</summary>
+        <div class="tool-links">
+          <a href="#scan" data-view="scan">Scan files</a>
+          <a href="#quarantine" data-view="quarantine">Quarantine <b id="nav-quarantine" hidden></b></a>
+          <a href="#web" data-view="web">Check a message or link</a>
+        </div>
+      </details>
     </nav>
-    <div class="live" id="live"><span class="led"></span><span id="live-text">CONNECTING</span></div>
   </header>
 
   <p class="notice" id="notice" role="status" hidden></p>
 
   <main>
     <section class="view" id="view-shield" aria-labelledby="hero-title">
-      <article class="panel hero corners">
-        <div class="eyebrow">
-          <span><i class="led red"></i><span>UNIT // SB-<b id="platform-code">00</b> / STREAM // LIVE / <b id="layer-count">0</b>-LAYER ENGINE</span></span>
-          <span class="pill ghost mono" id="uptime">UPTIME —</span>
-        </div>
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1 id="hero-title" class="dot-font hero-title"><span id="hero-line-1">SHIELD</span><br><em id="hero-line-2">STARTING.</em></h1>
-            <p class="lead" id="hero-lead">Checking which monitors are running. You can also scan a file or check a link on this device.</p>
-            <div class="actions">
-              <button class="button red" data-action="quick">QUICK SCAN <span aria-hidden="true">↗</span></button>
-              <button class="button white" data-action="full">FULL SCAN</button>
-              <button class="button" data-goto="quarantine">QUARANTINE ↗</button>
-              <button class="button" data-action="update">UPDATE NOW</button>
-            </div>
-          </div>
-          <div class="panel inner telemetry">
-            <div class="telemetry-head">
-              <strong class="mono">TELEMETRY // PROTECTION MATRIX</strong>
-              <span class="pill ghost mono"><i class="led"></i><span id="engine-mode">OFFLINE ENGINE</span></span>
-            </div>
-            <div class="tiles">
-              <div class="tile"><small>FILES CHECKED</small><b class="dot-font" id="t-scanned">0</b><span id="t-scanned-sub">SINCE START</span></div>
-              <div class="tile"><small>SECURITY ACTIONS</small><b class="dot-font" id="t-blocked">0</b><span id="t-blocked-sub">0 QUARANTINED</span></div>
-              <div class="tile"><small>DEFINITIONS</small><b class="dot-font" id="t-defs">—</b><span id="t-defs-sub">— INDICATORS</span></div>
-              <div class="tile"><small>FILES VERSIONED</small><b class="dot-font" id="t-backup">0</b><span id="t-backup-sub">LOCAL VERSIONS</span></div>
-            </div>
-            <div class="glyph-bar">
-              <div class="glyph-head mono"><span>GLYPH // PROTECTION LAYERS</span><span id="layers-summary">—</span></div>
-              <div class="glyphs" id="glyphs"></div>
-              <div class="glyph-legend mono" id="glyph-legend"></div>
-            </div>
+      <div class="home-copy">
+        <div class="home-status">
+          <p class="live" id="live"><i class="led"></i><span id="live-text">Connecting</span></p>
+          <h1 id="hero-title">One moment.</h1>
+          <p class="intro" id="hero-lead">Connecting to ShieldBot on this device.</p>
+          <div class="home-actions">
+            <button class="button primary" data-action="quick" id="quick-check">Quick check</button>
+            <a class="text-link" href="#scan">Check one file <svg class="outward" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M3 2h7v7"/></svg></a>
           </div>
         </div>
-      </article>
-
-      <div class="ticker" id="ticker" aria-live="polite"></div>
-
-      <div class="split">
-        <article class="panel">
-          <div class="panel-head"><h2 class="dot-font small">LIVE FEED</h2><a class="pill ghost mono" href="#activity">ALL ACTIVITY ↗</a></div>
-          <ol class="feed" id="feed"></ol>
-        </article>
-        <article class="panel scope-panel">
-          <div class="panel-head"><h2 class="dot-font small">SCOPE</h2><span class="pill ghost mono" id="scope-state">IDLE</span></div>
-          <canvas id="scope" aria-hidden="true"></canvas>
-          <ul class="watching mono" id="watching"></ul>
-        </article>
+        <section class="today">
+          <div class="today-head"><h2>Today</h2><a href="#activity">View history <svg class="outward" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M3 2h7v7"/></svg></a></div>
+          <ol id="feed"></ol>
+        </section>
+      </div>
+      <div class="scene" aria-hidden="true">
+        <svg viewBox="0 0 520 700" preserveAspectRatio="xMidYMid meet">
+          <g class="day-sky">
+            <circle cx="115" cy="132" r="46" fill="#fff2c6"/>
+            <path d="M55 158h89c-1-7-7-12-15-12-3-14-25-18-33-4-12-6-24-1-26 7-8-2-13 2-15 9Z" fill="#edf6f1"/>
+            <path d="M353 108h70c-4-6-10-8-16-8-4-13-23-14-29-2-10-2-20 1-25 10Z" fill="#e4f1ed"/>
+          </g>
+          <g class="night-sky" fill="#f9f1d5">
+            <path d="M129 86a43 43 0 1 0 36 59c-38 8-63-27-36-59Z"/>
+            <path d="m317 81 2.3 7 7 2.3-7 2.3-2.3 7-2.3-7-7-2.3 7-2.3zm92 91 2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/>
+            <circle cx="243" cy="132" r="2.5"/><circle cx="381" cy="115" r="3"/><circle cx="59" cy="227" r="2"/><circle cx="448" cy="236" r="2.5"/>
+          </g>
+          <path class="far-hill" d="M-220 565Q-34 471 145 529T507 513Q605 477 749 529V900h-969Z"/>
+          <path class="near-hill" d="M-220 547Q-30 499 159 549T495 556Q616 510 749 541V900h-969Z"/>
+          <ellipse cx="259" cy="605" rx="105" ry="11" fill="#194552" opacity=".18"/>
+          <g fill="none" stroke="#173840" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M226 516v81h-17m71-81v81h18"/>
+            <path d="M152 386c-36 16-46 49-16 65m224-70c43 25 63 10 63-24"/>
+          </g>
+          <path d="M249 213q8-6 16 0c29 24 73 34 109 36 13 1 21 10 21 24v87c0 83-56 152-133 183q-6 3-12 0c-77-31-133-100-133-183v-87c0-14 8-23 22-24 37-2 80-12 110-36Z" fill="#edac36"/>
+          <path d="M249 207q8-6 16 0c29 24 71 33 108 35 12 1 19 10 19 22v89c0 82-55 148-131 180q-5 2-10 0c-75-32-131-98-131-180v-89c0-12 7-21 19-22 38-2 80-11 110-35Z" fill="#f8c34e"/>
+          <path d="M136 298v-29q0-11 11-12c26-1 54-7 75-16" fill="none" stroke="#ffe39a" stroke-width="5" stroke-linecap="round"/>
+          <g fill="none" stroke="#173840" stroke-linecap="round" stroke-width="7">
+            <path d="M195 346q13-16 26 0m61 0q13-16 26 0"/>
+            <path d="M233 377q20 20 41-1"/>
+          </g>
+          <g fill="#ee9461"><ellipse cx="191" cy="371" rx="13" ry="8"/><ellipse cx="315" cy="371" rx="13" ry="8"/></g>
+          <path d="M441 325h9c23 0 19 29-3 29h-7" fill="none" stroke="#fff6dc" stroke-width="6"/>
+          <path d="M403 316h44v32q0 15-16 15h-12q-16 0-16-15Z" fill="#fff6dc"/>
+          <path d="M425 347c-9-3-11-9-10-15 8 0 13 5 10 15Zm0 0c-2-7 2-13 9-16 2 7-1 13-9 16Z" fill="#679382"/>
+          <g class="steam" stroke="#fff9e7" stroke-width="3.8" fill="none" stroke-linecap="round">
+            <path d="M417 306c-6-8 7-12 2-21m10 20c-5-7 7-12 3-21"/>
+          </g>
+        </svg>
       </div>
     </section>
 
@@ -141,7 +139,12 @@
 
     <section class="view" id="view-activity" hidden>
       <article class="panel">
-        <div class="panel-head"><h2 class="dot-font">ACTIVITY</h2>
+        <div class="panel-head"><h2>History</h2></div>
+        <h3>Scans this session</h3>
+        <ol id="scan-history" class="results"></ol>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2 class="small">Protection journal</h2>
           <span class="pill mono" id="integrity"><i class="led"></i>CHECKING CHAIN</span>
         </div>
         <p class="lead small">ShieldBot records activity in a local journal. Each entry links to the previous one so the integrity check can flag changes in the chain.</p>
@@ -190,6 +193,26 @@
           <button class="button" type="submit">ADD</button>
         </form>
       </article>
+      <details class="panel"><summary>Protection details</summary>
+        <div class="telemetry">
+          <div class="telemetry-head">
+            <strong class="mono">Protection overview</strong>
+            <span class="pill ghost mono"><i class="led"></i><span id="engine-mode">OFFLINE ENGINE</span></span>
+          </div>
+          <div class="tiles">
+            <div class="tile"><small>FILES CHECKED</small><b class="dot-font" id="t-scanned">0</b><span id="t-scanned-sub">SINCE START</span></div>
+            <div class="tile"><small>SECURITY ACTIONS</small><b class="dot-font" id="t-blocked">0</b><span id="t-blocked-sub">0 QUARANTINED</span></div>
+            <div class="tile"><small>DEFINITIONS</small><b class="dot-font" id="t-defs">—</b><span id="t-defs-sub">— INDICATORS</span></div>
+            <div class="tile"><small>FILES VERSIONED</small><b class="dot-font" id="t-backup">0</b><span id="t-backup-sub">LOCAL VERSIONS</span></div>
+          </div>
+          <div class="glyph-bar">
+            <div class="glyph-head mono"><span>Protection layers</span><span id="layers-summary">—</span></div>
+            <div class="glyphs" id="glyphs"></div>
+            <div class="glyph-legend mono" id="glyph-legend"></div>
+          </div>
+        </div>
+        <ul class="watching" id="watching"></ul>
+      </details>
       <div class="split">
         <article class="panel">
           <div class="panel-head"><h2 class="dot-font small">DEFINITIONS</h2></div>
@@ -210,14 +233,6 @@
       </div>
     </section>
   </main>
-
-  <nav class="bottom-nav" aria-label="Sections">
-    <a href="#shield" data-view="shield">SHIELD</a>
-    <a href="#scan" data-view="scan">SCAN</a>
-    <a href="#quarantine" data-view="quarantine">VAULT</a>
-    <a href="#activity" data-view="activity">LOG</a>
-    <a href="#settings" data-view="settings">MORE</a>
-  </nav>
 
   <dialog id="detail">
     <form method="dialog">

@@ -1,8 +1,10 @@
 # ShieldBot
 
-ShieldBot checks files, links, messages and Android apps on the device. In this Linux desktop recording, ShieldBot reports zero detections for `notes.txt` and identifies the harmless EICAR antivirus test file. The recording ends with the test file in Quarantine.
+ShieldBot checks files, links, messages and Android apps on the device. The desktop dashboard follows your local clock. Its day scene starts at 7 AM and its night scene starts at 7 PM.
 
-![ShieldBot desktop walkthrough showing a scan of notes.txt with zero detections, an EICAR signature match, and the test file in Quarantine](docs/media/desktop-scan.gif)
+In the Linux walkthrough, ShieldBot reports zero detections for `notes.txt`, flags the harmless EICAR antivirus test file, and moves it to Quarantine. The recording switches the browser’s time zone to show both scenes.
+
+![ShieldBot switches from its sunlit dashboard to its night scene, flags the EICAR test file, and shows it in Quarantine](docs/media/desktop-scan.gif)
 
 [Downloads](https://github.com/saptarshihalder/ShieldBot/releases/latest) · [Install and verify](docs/install-apps.md) · [Watch the demo (MP4)](docs/media/desktop-scan.mp4?raw=true) · [Evaluation](docs/evaluation.md) · [CI](https://github.com/saptarshihalder/ShieldBot/actions/workflows/ci.yml)
 
