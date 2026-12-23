@@ -151,6 +151,28 @@ final class Brain {
         return margin >= plan.optDouble("block") ? 2 : margin >= plan.optDouble("warn") ? 1 : 0;
     }
 
+    static synchronized Judgement app(Context context, List<String> requested) throws Exception {
+        Judgement judgement = new Judgement();
+        judgement.kind = "app";
+        Cortex fast = cortex(context);
+        Cortex.Verdict reflex = fast.app(requested);
+        if (reflex == null) return judgement;
+        Analyst.Assessment assessment = null;
+        Analyst model = analyst(context);
+        if (model != null) {
+            List<String> known = new ArrayList<>(requested);
+            known.retainAll(fast.head("app").vocabulary);
+            try {
+                assessment = model.assess("app", known);
+            } catch (ai.onnxruntime.OrtException | org.json.JSONException | RuntimeException | LinkageError unavailable) {
+                assessment = null;
+            }
+        }
+        judgement.level = fuse("app", reflex, assessment, judgement);
+        judgement.reasons.addAll(Cortex.readable(reflex.evidence));
+        return judgement;
+    }
+
     static Judgement message(Context context, String text, boolean deep, boolean explain) throws Exception {
         Judgement judgement = new Judgement();
         judgement.kind = "message";

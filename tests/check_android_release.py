@@ -145,6 +145,15 @@ def run(apk, evidence):
             f"{engine} message verdict", timeout=180,
         )
         assert adb("shell", "pidof", PACKAGE).strip() == pid
+        adb("shell", "am", "start", "-W", "-n", ACTIVITY, "--es", "tab", "apps")
+        tap(text("CHECK ALL APPS NOW"))
+        count = "0" if "lite" in apk.name else "[1-9][0-9]*"
+        receipt = await_node(
+            lambda n: n.get("package") == PACKAGE and
+            re.fullmatch(r"Apps checked with Qwen on the last audit: " + count, n.get("text", "")),
+            f"{engine} app permission audit", timeout=180,
+        )
+        print(receipt.get("text"), flush=True)
         check_crash()
         print(f"{apk.name}: Android 15, benign file, raw and archived EICAR, {engine} message verdict", flush=True)
 

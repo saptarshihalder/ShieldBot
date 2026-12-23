@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="566" viewBox="0 0 960 566" role="img" aria-labelledby="title desc">
+  <title id="title">ShieldBot inference paths</title>
+  <desc id="desc">File checks produce scan findings. Message and hostname classifiers run locally with optional Qwen features, then combine model evidence and link rules into a verdict. Eligible Android app audits combine Cortex and optional Qwen permission scores with package evidence.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" refX="7" refY="4" orient="auto">
+      <path d="M1 1 7 4 1 7" fill="none" stroke="#476465" stroke-width="1.5"/>
+    </marker>
+    <style>
+      text { font-family: "DejaVu Sans", Arial, sans-serif; fill: #17383d; }
+      .column { font-size: 14px; font-weight: bold; letter-spacing: 1.8px; fill: #496463; }
+      .name { font-size: 19px; font-weight: bold; }
+      .note { font-size: 16px; fill: #395554; }
+      .box { fill: #ffffff; stroke: #b3c7bd; stroke-width: 1.3; }
+      .model { fill: #fff1c8; stroke: #a27724; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .flow { fill: none; stroke: #476465; stroke-width: 1.7; marker-end: url(#arrow); }
+      .optional { stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+  <rect x="1" y="1" width="958" height="564" rx="18" fill="#f7f9f5" stroke="#bdcfc6"/>
+  <g class="column">
+    <text x="26" y="38">INPUT</text><text x="240" y="38">LOCAL ANALYSIS</text><text x="698" y="38">OUTPUT</text>
+  </g>
+  <path d="M25 56h910M25 166h910M25 404h910" stroke="#c7d6cd" fill="none"/>
+  <g>
+    <text class="name" x="26" y="105">File or archive</text>
+    <text class="note" x="26" y="132">Bytes and metadata</text>
+    <path class="flow" d="M198 113h34"/>
+    <rect class="box" x="240" y="76" width="413" height="74" rx="10"/>
+    <text class="name" x="257" y="107">Signatures and file inspection</text>
+    <text class="note" x="257" y="132">Archive contents and heuristic evidence</text>
+    <path class="flow" d="M653 113h36"/>
+    <text class="name" x="698" y="107">Scan finding</text>
+    <text class="note" x="698" y="132">Review or quarantine by policy</text>
+  </g>
+  <g>
+    <text class="name" x="26" y="245">Message or link</text>
+    <text class="note" x="26" y="271">Text or hostname</text>
+    <path class="flow" d="M184 253h28v-44h20"/>
+    <path class="flow optional" d="M212 253v24h20"/>
+    <path class="flow" d="M212 253v100h20"/>
+    <rect class="box" x="240" y="183" width="249" height="53" rx="9"/>
+    <text class="name" x="254" y="216">Cortex classifier</text>
+    <rect class="model" x="240" y="248" width="249" height="61" rx="9"/>
+    <text class="name" x="254" y="273">Qwen3.5-0.8B</text>
+    <text class="note" x="254" y="296">Features + task head</text>
+    <rect class="box" x="240" y="327" width="249" height="53" rx="9"/>
+    <text class="name" x="254" y="360">Link checks and rules</text>
+    <path class="flow" d="M489 209h15v24h19"/>
+    <path class="flow optional" d="M489 278h15v-23h19"/>
+    <rect class="box" x="531" y="207" width="122" height="74" rx="9"/>
+    <text class="name" x="592" y="239" text-anchor="middle">Model</text>
+    <text class="name" x="592" y="262" text-anchor="middle">level</text>
+    <path class="flow" d="M653 244h35"/>
+    <path class="flow" d="M489 353h182v-84h17"/>
+    <text class="name" x="698" y="247">Risk verdict</text>
+    <text class="note" x="698" y="273">Safe, suspicious or dangerous</text>
+    <text class="note" x="698" y="313">Optional Qwen explanation</text>
+    <text class="note" x="698" y="336">after a flagged verdict</text>
+  </g>
+  <g>
+    <text class="name" x="26" y="457">Android app</text>
+    <text class="note" x="26" y="483">Package metadata</text>
+    <path class="flow" d="M198 464h34"/>
+    <rect class="box" x="240" y="425" width="413" height="77" rx="10"/>
+    <text class="name" x="257" y="456">Package and permission checks</text>
+    <text class="note" x="257" y="481">Cortex + optional Qwen permission head</text>
+    <path class="flow" d="M653 464h36"/>
+    <text class="name" x="698" y="457">App risk report</text>
+    <text class="note" x="698" y="483">Findings and reasons</text>
+  </g>
+  <path class="flow optional" d="M27 536h33"/>
+  <text class="note" x="73" y="542">Optional model pack. Without it, Cortex supplies the model level for all three classifier tasks.</text>
+</svg>
